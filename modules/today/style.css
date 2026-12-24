@@ -452,3 +452,56 @@
 .undo-toast[hidden] {
   display: none;
 }
+.today-sort {
+  flex: none;
+  width: 28px;
+  min-height: 36px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.today-sort:hover,
+.today-sort:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.today-sort:active {
+  cursor: grabbing;
+}
+
+.today-sort + label {
+  padding-left: 3px;
+}
+
+.today-delete {
+  color: #9f2929;
+}
+
+.today-tasks li[data-sort-source] {
+  opacity: 0.5;
+}
+
+.today-tasks li[data-sort-drop="before"] {
+  box-shadow: 0 -3px 0 var(--accent);
+}
+
+.today-tasks li[data-sort-drop="after"] {
+  box-shadow: 0 3px 0 var(--accent);
+}
+
+@media (max-width: 420px) {
+  .today-task-actions {
+    max-width: 92px;
+    justify-content: flex-end;
+  }
+}

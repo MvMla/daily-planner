@@ -1,5 +1,5 @@
-import { createTask } from "../../core/tasks.js?v=14";
-import { TASK_MODULES } from "../../core/rules.js?v=14";
+import { createTask } from "../../core/tasks.js?v=15";
+import { TASK_MODULES } from "../../core/rules.js?v=15";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

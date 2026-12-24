@@ -1,4 +1,4 @@
-import { TASK_MODULES } from "./rules.js?v=14";
+import { TASK_MODULES } from "./rules.js?v=15";
 
 export function createTask({ title, module = "work", estMinutes, minVersion = "", dueDate = "", extra = false }) {
   const kind = TASK_MODULES[module];
