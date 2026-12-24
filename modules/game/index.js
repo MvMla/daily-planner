@@ -1,4 +1,4 @@
-// modules/game/index.js —— 游戏页：展示自动计时状态，选游戏即打开计时界面
+// modules/game/index.js —— 游戏页：本机自动计时、结算和本周积分
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
@@ -28,18 +28,29 @@ function template() {
         <a class="game-link" href="#account">主页设置</a>
       </nav>
       <div class="game-meta">
-        <span id="game-chip" class="game-chip">检查计时服务…</span>
-        <button type="button" id="game-open" class="game-link">打开计时界面</button>
+        <span id="game-chip" class="game-chip" role="status">正在连接计时器…</span>
+        <a class="game-link" href="${TIMER_URL}" target="_blank" rel="noopener">计时设置</a>
       </div>
     </header>
     <div id="game-summary"></div>
-    <ul id="game-list" class="game-list"></ul>
-    <p class="game-hint">点「开始游玩」会打开计时界面。启动或退出游戏后，计时状态会在这里自动更新。</p>
+    <section class="game-card" aria-labelledby="game-status-title">
+      <h2 id="game-status-title" class="game-section-title">游戏计时</h2>
+      <ul id="game-list" class="game-list"></ul>
+      <p class="game-hint">启动或退出游戏后，计时状态会自动更新。</p>
+    </section>
+    <section id="game-settlement" class="game-card" aria-labelledby="game-settlement-title" hidden>
+      <h2 id="game-settlement-title" class="game-section-title">最近结算</h2>
+      <div id="game-settlement-data"></div>
+    </section>
+    <section id="game-week" class="game-card" aria-labelledby="game-week-title" hidden>
+      <h2 id="game-week-title" class="game-section-title">本周积分</h2>
+      <div id="game-week-data"></div>
+    </section>
   </section>`;
 }
 
 function heroView(s) {
-  const t = s.today, wk = s.week, r = s.rule;
+  const t = s.today, r = s.rule;
   const base = t.is_weekend ? t.base_minutes : t.plan_minutes;
   const maxV = Math.max(t.is_weekend ? t.cap_minutes : t.plan_minutes * 1.25, t.total_minutes, 1);
   const pct = Math.min(100, (t.total_minutes / maxV) * 100);
@@ -52,7 +63,7 @@ function heroView(s) {
         </div>
         <div class="game-hero-side">
           <p class="game-k">${t.is_weekend ? `周末基础 ${t.base_minutes} · 可加到 ${Math.round(t.cap_minutes)} 分钟` : `计划 ${base} 分钟（宽限到 ${base + r.grace_minutes}）`}</p>
-          <p class="game-pts">${pts} · 本周 +${wk.points_earned}/${wk.points_cap} · 可用 ${wk.points_available} 分</p>
+          <p class="game-pts">${pts}</p>
         </div>
       </div>
       <div class="game-bar"><i style="width:${pct}%" class="game-bar-fill ${t.status === "over" ? "over" : ""}"></i></div>
@@ -68,18 +79,44 @@ function offlineView() {
 }
 
 function gameStatus(game) {
-  if (!game.running) {
-    return game.today_minutes == null ? "—" : `今日 ${fmtMin(game.today_minutes)}`;
-  }
+  if (!game.running) return "未在运行";
   const seconds = game.session_elapsed_sec;
   if (seconds == null) return "计时中";
   const minutes = Math.floor(seconds / 60);
   return `计时中 · ${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function render(root, state) {
+function settlementView(settlement) {
+  if (settlement === undefined) return '<p class="game-hint">结算记录暂不可用。</p>';
+  if (settlement === null) return '<p class="game-hint">暂无结算记录。</p>';
+  const time = settlement.ts.slice(0, 16).replace("T", " ");
+  return `<div class="game-settlement-head">
+      <strong>${esc(settlement.title)}</strong>
+      <time datetime="${esc(settlement.ts)}">${esc(time)}</time>
+    </div>
+    <p class="game-note">${esc(settlement.body)}</p>`;
+}
+
+function weekView(week, rule) {
+  const extra = Math.min(rule.weekend_extra_max, Math.floor(week.points_available / rule.points_per_block) * rule.block_minutes);
+  const days = week.days.map((day) => `<li ${day.is_today ? 'aria-current="date"' : ""}>
+      <span>${esc(day.label)}</span>
+      <small>${esc(day.short_date)}</small>
+      <strong>${day.status === "future" ? "—" : `${day.points > 0 ? "+" : ""}${day.points} 分`}</strong>
+    </li>`).join("");
+  return `<dl class="game-points">
+      <div><dt>可用</dt><dd>${week.points_available} 分</dd></div>
+      <div><dt>累计</dt><dd>${week.points_earned} / ${week.points_cap} 分</dd></div>
+      <div><dt>已用</dt><dd>${week.points_used} 分</dd></div>
+      <div><dt>可换周末加时</dt><dd>${extra} 分钟</dd></div>
+    </dl>
+    <ul class="game-days" aria-label="本周每日积分">${days}</ul>`;
+}
+
+function render(root, state, isLive) {
   const chip = root.querySelector("#game-chip");
-  chip.textContent = state ? "计时服务在线" : "正在重连计时服务";
+  const status = state ? (isLive ? "实时连接" : "自动读取") : "正在重连计时器";
+  if (chip.textContent !== status) chip.textContent = status;
   chip.dataset.status = state ? "on" : "off";
   root.querySelector("#game-summary").innerHTML = state ? heroView(state) : offlineView();
 
@@ -90,21 +127,42 @@ function render(root, state) {
         <div class="game-item-main">
           <span class="game-dot"></span>
           <span class="game-name"></span>
-          <span class="game-sub"></span>
         </div>
-        <button type="button" class="game-play">开始游玩 →</button>
+        <span class="game-sub"></span>
+        <span class="game-today"></span>
       </li>`).join("");
   }
   games.forEach((game, index) => {
     const row = list.children[index];
     row.querySelector(".game-dot").classList.toggle("on", !!game.running);
     row.querySelector(".game-name").textContent = game.label;
-    row.querySelector(".game-sub").textContent = gameStatus(game);
+    row.querySelector(".game-sub").textContent = state ? gameStatus(game) : "待连接";
+    row.querySelector(".game-today").textContent = game.today_minutes == null ? "—" : `今日 ${fmtMin(game.today_minutes)}`;
   });
+
+  root.querySelector("#game-settlement").hidden = !state;
+  root.querySelector("#game-week").hidden = !state;
+  if (state) {
+    root.querySelector("#game-settlement-data").innerHTML = settlementView(state.last_settlement);
+    root.querySelector("#game-week-data").innerHTML = weekView(state.week, state.rule);
+  }
 }
 
 function watchTimer(onState) {
-  let stream, request, pollId, retryId;
+  let stream, request, pollId, retryId, fallbackId;
+  let settlementCursor, lastSettlement;
+
+  async function readLegacySettlement(cursor, signal) {
+    if (cursor === 0) return null;
+    if (cursor !== settlementCursor) {
+      const response = await fetch(`${TIMER_URL}api/events`, { cache: "no-store", signal });
+      if (!response.ok) return lastSettlement;
+      const { events } = await response.json();
+      lastSettlement = events.findLast((event) => event.kind === "end") ?? null;
+      settlementCursor = cursor;
+    }
+    return lastSettlement;
+  }
 
   async function poll() {
     if (request) return;
@@ -114,7 +172,12 @@ function watchTimer(onState) {
     let state = null;
     try {
       const response = await fetch(`${TIMER_URL}api/state`, { cache: "no-store", signal: controller.signal });
-      if (response.ok) state = await response.json();
+      if (response.ok) {
+        state = await response.json();
+        if (!Object.hasOwn(state, "last_settlement")) {
+          state.last_settlement = await readLegacySettlement(state.last_event_id, controller.signal);
+        }
+      }
     } catch {
       // 连接恢复后，下一次自动检查会更新页面。
     } finally {
@@ -133,6 +196,7 @@ function watchTimer(onState) {
   }
 
   function stopPolling() {
+    clearTimeout(fallbackId);
     clearInterval(pollId);
     pollId = undefined;
     const pending = request;
@@ -145,7 +209,7 @@ function watchTimer(onState) {
     stream.addEventListener("state", (event) => {
       const state = JSON.parse(event.data);
       stopPolling();
-      onState(state);
+      onState(state, true);
     });
     stream.addEventListener("error", () => {
       startPolling();
@@ -155,17 +219,17 @@ function watchTimer(onState) {
     });
   }
 
-  startPolling();
-  if (typeof EventSource === "function") connect();
+  if (typeof EventSource === "function") {
+    fallbackId = setTimeout(startPolling, 2500);
+    connect();
+  } else {
+    startPolling();
+  }
   return () => {
     stream?.close();
     clearTimeout(retryId);
     stopPolling();
   };
-}
-
-function openTimer() {
-  window.open(TIMER_URL, "_blank", "noopener");
 }
 
 export default {
@@ -176,12 +240,7 @@ export default {
 
     root.querySelector("#game-back").addEventListener("click", context.nav.back);
     root.querySelector("#game-home").addEventListener("click", context.nav.home);
-    root.querySelector("#game-open").addEventListener("click", openTimer);
-
-    root.querySelector("#game-list").addEventListener("click", (e) => {
-      if (e.target.closest(".game-play")) openTimer();
-    });
-    stopWatching = watchTimer((state) => render(root, state));
+    stopWatching = watchTimer((state, isLive) => render(root, state, isLive));
   },
   unmount() {
     stopWatching?.();

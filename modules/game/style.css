@@ -152,22 +152,24 @@
   color: var(--muted);
 }
 
+.game-section-title {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 16px;
+}
+
 .game-list {
   list-style: none;
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   padding: 0;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
 .game-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(46px, auto);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -209,20 +211,82 @@
   white-space: nowrap;
 }
 
-.game-play {
-  flex: none;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: 8px;
-  padding: 7px 12px;
+.game-today {
+  color: var(--text);
   font-size: 13px;
-  cursor: pointer;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.game-play:hover {
-  background: var(--accent);
-  color: #fff;
+.game-settlement-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.game-settlement-head time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.game-points div {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.game-points dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.game-points dd {
+  margin: 3px 0 0;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.game-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.game-days li {
+  padding: 4px 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.game-days li[aria-current="date"] {
+  background: var(--accent-soft);
+}
+
+.game-days small,
+.game-days strong {
+  display: block;
+}
+
+.game-days small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .game-hint {
