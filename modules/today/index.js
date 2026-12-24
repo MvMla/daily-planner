@@ -48,7 +48,8 @@ function render() {
       (t) =>
         `<li data-id="${t.id}" class="${t.status === "done" ? "done" : ""}">` +
         `<label><input type="checkbox" ${t.status === "done" ? "checked" : ""}>` +
-        `<span>${esc(t.title)}</span></label></li>`
+        `<span>${esc(t.title)}</span></label>` +
+        `<button type="button" class="task-del" data-del="${t.id}" title="删除" aria-label="删除">×</button></li>`
     )
     .join("");
 }
@@ -93,6 +94,19 @@ export default {
         if (!t) return;
         t.status = e.target.checked ? "done" : "inbox";
         t.doneOn = e.target.checked ? ctx.todayKey() : null;
+      });
+    });
+
+    root.querySelector("#today-list").addEventListener("click", (e) => {
+      const btn = e.target.closest(".task-del");
+      if (!btn) return;
+      const id = btn.dataset.del;
+      const task = ctx.doc.tasks.find((t) => t.id === id);
+      if (!task) return;
+      if (!confirm(`删除「${task.title}」？删除会同步到所有设备。`)) return;
+      ctx.commit((d) => {
+        const i = d.tasks.findIndex((t) => t.id === id);
+        if (i > -1) d.tasks.splice(i, 1);
       });
     });
 
