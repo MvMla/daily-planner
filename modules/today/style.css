@@ -217,3 +217,258 @@
   border: 0;
   cursor: pointer;
 }
+.today-head,
+.today-meta {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.today-card {
+  margin-bottom: 14px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.today-card h2 {
+  margin: 0 0 9px;
+  font-size: 16px;
+}
+
+.today-section-head,
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-actions {
+  justify-content: flex-start;
+}
+
+.today-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.today-form:not([hidden]),
+.today-history {
+  display: grid;
+  gap: 8px;
+}
+
+.today-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
+}
+
+.today-fields.today-baseline {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.today-form label,
+.today-pick label,
+.today-history label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.today-form input,
+.today-form select,
+.today-pick select,
+.today-history input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.today-button {
+  width: fit-content;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.today-button:not(:disabled):hover,
+.today-capture summary:hover {
+  background: var(--accent-soft);
+}
+
+.today-primary,
+.today-primary:not(:disabled):hover {
+  color: white;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.today-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.today-button-quiet {
+  padding: 3px 6px;
+}
+
+.today-capture {
+  margin-top: 9px;
+  font-size: 13px;
+}
+
+.today-capture summary,
+.today-form summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.today-capture form,
+.today-history,
+.today-form details .today-fields {
+  margin-top: 8px;
+}
+
+.today-pick:not([hidden]) {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.today-pick label {
+  flex: 1;
+}
+
+.today-tasks:empty {
+  display: none;
+}
+
+.today-tasks:not(:empty) {
+  margin: 5px 0;
+}
+
+.today-task-text small,
+.today-events small,
+.today-quotas small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.today-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px;
+}
+
+.today-task-actions button {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+.today-events:not([hidden]),
+.today-quotas {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.today-events li {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #fff5e6;
+  font-size: 13px;
+}
+
+.today-quotas {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 12px;
+}
+
+.today-quotas li {
+  padding: 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+
+.today-quotas strong,
+.today-unlock span,
+.today-unlock small {
+  display: block;
+}
+
+.today-unlock {
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.today-unlock[data-unlocked="true"] {
+  background: #eaf6ee;
+  color: #236442;
+}
+
+.today-history dl {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.today-history dt {
+  color: var(--muted);
+}
+
+.today-history dd {
+  margin: 0 0 5px;
+}
+
+.today-feedback:not([hidden]) {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--card);
+  font-size: 13px;
+  z-index: 2;
+}
+
+.undo-toast[hidden] {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  .today-quotas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

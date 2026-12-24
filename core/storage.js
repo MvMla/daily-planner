@@ -1,4 +1,4 @@
-// core/storage.js —— 唯一读写入口（骨架阶段只需要这三个函数）
+// core/storage.js —— 本地文档读写与兼容处理
 
 const KEY = "daily-planner:main";
 
@@ -7,19 +7,32 @@ const EMPTY = {
   tasks: [],
   dailyLogs: {},
   stages: [],
+  weekPlans: {},
 };
 
 function load() {
   const raw = localStorage.getItem(KEY);
-  if (!raw) return structuredClone(EMPTY);
-  const doc = JSON.parse(raw);
-  if (doc.schemaVersion !== 2) {
+  return normalize(raw ? JSON.parse(raw) : null);
+}
+
+function normalize(doc) {
+  if (!doc) return structuredClone(EMPTY);
+  if (doc.schemaVersion !== 1 && doc.schemaVersion !== 2) {
     throw new Error("版本不支持：" + doc.schemaVersion);
   }
-  if (!Array.isArray(doc.tasks)) doc.tasks = [];
-  if (!doc.dailyLogs || typeof doc.dailyLogs !== "object") doc.dailyLogs = {};
-  if (!Array.isArray(doc.stages)) doc.stages = [];
-  return doc;
+  const migrated = { ...doc, schemaVersion: 2 };
+  if (!Array.isArray(migrated.tasks)) migrated.tasks = [];
+  if (!Array.isArray(migrated.stages)) migrated.stages = [];
+  for (const name of ["dailyLogs", "weekPlans"]) {
+    const value = migrated[name];
+    if (!value || typeof value !== "object" || Array.isArray(value)) migrated[name] = {};
+  }
+  if (doc.schemaVersion === 1) {
+    migrated.gameSessions ??= [];
+    migrated.timeTickets ??= [];
+    migrated.weekReviews ??= {};
+  }
+  return migrated;
 }
 
 function save(doc) {
@@ -33,4 +46,4 @@ function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export { KEY, load, save, todayKey };
+export { KEY, load, normalize, save, todayKey };

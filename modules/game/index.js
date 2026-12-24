@@ -2,7 +2,7 @@
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
-import { mountTimerActions } from "./actions.js?v=12";
+import { mountTimerActions } from "./actions.js?v=13";
 
 const TIMER_URL = "http://127.0.0.1:8765/";
 const FALLBACK_GAMES = [

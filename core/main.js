@@ -1,11 +1,12 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, save, todayKey } from "./storage.js?v=12";
-import { createSync } from "./sync.js?v=12";
-import { DEFAULT_HOME } from "./config.js?v=12";
-import today from "../modules/today/index.js?v=12";
-import account from "../modules/account/index.js?v=12";
-import game from "../modules/game/index.js?v=12";
+import { load, normalize, save, todayKey } from "./storage.js?v=13";
+import { createSync } from "./sync.js?v=13";
+import { DEFAULT_HOME } from "./config.js?v=13";
+import today from "../modules/today/index.js?v=13";
+import account from "../modules/account/index.js?v=13";
+import game from "../modules/game/index.js?v=13";
+import inbox from "../modules/inbox/index.js?v=13";
 
 const doc = load();
 const listeners = new Set();
@@ -38,16 +39,16 @@ const ctx = {
 const sync = createSync({
   getDoc: () => doc,
   replaceDoc(next) {
+    const incoming = normalize(next);
     Object.keys(doc).forEach((k) => delete doc[k]);
-    Object.assign(doc, next || { schemaVersion: 2, tasks: [], dailyLogs: {}, stages: [] });
+    Object.assign(doc, incoming);
     save(doc);
     notify();
   },
 });
 ctx.sync = sync;
 
-// W2 起在这里追加 inbox、week 等模块
-const modules = { today, game, account };
+const modules = { today, inbox, game, account };
 
 // 主页可配置：localStorage daily-planner:settings.home，缺省取 core/config.js 的 DEFAULT_HOME
 const SETTINGS_KEY = "daily-planner:settings";
@@ -118,5 +119,11 @@ function route() {
 }
 
 window.addEventListener("hashchange", route);
-sync.init();
 route();
+sync.init();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register(new URL("../sw.js", import.meta.url)).catch((error) => {
+    console.warn("离线缓存尚未就绪", error);
+  });
+}

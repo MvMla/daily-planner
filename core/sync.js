@@ -1,16 +1,11 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=12";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=13";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
 
-const client = configured
-  ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    })
-  : null;
+const CLIENT_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 const LABELS = {
   local: "仅本机",
@@ -27,6 +22,9 @@ export function createSync({ getDoc, replaceDoc }) {
   const listeners = new Set();
   let status = configured ? "anon" : "local";
   let session = null;
+  let client = null;
+  let clientLoading = null;
+  let loadAttempts = 0;
   let lastError = "";
   let remoteConflict = null;
   let timer = null;
@@ -186,7 +184,7 @@ export function createSync({ getDoc, replaceDoc }) {
   }
 
   async function signIn(email, password) {
-    if (!configured) throw new Error("未配置云端地址");
+    await ensureClient();
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
     session = data.session;
@@ -195,7 +193,7 @@ export function createSync({ getDoc, replaceDoc }) {
   }
 
   async function signUp(email, password) {
-    if (!configured) throw new Error("未配置云端地址");
+    await ensureClient();
     const { data, error } = await client.auth.signUp({
       email,
       password,
@@ -267,40 +265,62 @@ export function createSync({ getDoc, replaceDoc }) {
     };
   }
 
-  async function init() {
-    if (!configured) {
-      setStatus("local");
-      return;
+  async function ensureClient() {
+    if (!configured) throw new Error("未配置云端地址");
+    if (!navigator.onLine) throw new Error("当前离线，请联网后再同步");
+    if (client) return client;
+    if (!clientLoading) {
+      const attempt = loadAttempts++;
+      const url = attempt === 0 ? CLIENT_URL : CLIENT_URL + "?retry=" + attempt;
+      clientLoading = import(url).then(async ({ createClient }) => {
+        const next = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        });
+        try {
+          const { data } = await next.auth.getSession();
+          session = data?.session || null;
+        } catch {
+          session = null;
+        }
+        client = next;
+        next.auth.onAuthStateChange((event, s) => {
+          if (event === "SIGNED_OUT") {
+            session = null;
+            setStatus("anon");
+          } else if (s && s.user && !session) {
+            session = s;
+            pull();
+          }
+        });
+        return client;
+      }).finally(() => { clientLoading = null; });
     }
+    return clientLoading;
+  }
+
+  async function connect() {
+    if (!navigator.onLine) return setStatus("offline");
     try {
-      const { data } = await client.auth.getSession();
-      session = data.session || null;
+      await ensureClient();
     } catch {
-      session = null;
+      lastError = "暂时无法加载同步服务，联网后将重试";
+      return setStatus(navigator.onLine ? "error" : "offline");
     }
     if (session) await pull();
     else setStatus("anon");
+  }
 
-    client.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_OUT") {
-        session = null;
-        setStatus("anon");
-      } else if (s && s.user && !session) {
-        session = s;
-        pull();
-      }
-    });
-
-    window.addEventListener("online", () => {
-      if (session) pull();
-    });
+  function init() {
+    if (!configured) return setStatus("local");
+    window.addEventListener("online", connect);
+    window.addEventListener("offline", () => setStatus("offline"));
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && session) pull();
+      if (!document.hidden && (!client || session)) connect();
     });
-    // 失败后自动再试，不用一直手点；每 20 秒一次，页面不在前台时不跑
     setInterval(() => {
-      if (session && !document.hidden && (status === "error" || status === "offline")) pull();
+      if (!document.hidden && (status === "error" || status === "offline")) connect();
     }, 20000);
+    connect();
   }
 
   return {
