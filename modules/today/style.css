@@ -182,3 +182,38 @@
   color: var(--accent);
   border-color: var(--accent);
 }
+
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px 10px 16px;
+  font-size: 14px;
+  color: #fff;
+  background: rgba(31, 35, 40, 0.94);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.22);
+  z-index: 10;
+}
+
+.undo-toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-toast button {
+  flex: none;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8ab4f8;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}

@@ -54,6 +54,19 @@ function render() {
     .join("");
 }
 
+function showUndo(task, at) {
+  document.querySelectorAll(".undo-toast").forEach((n) => n.remove());
+  const toast = document.createElement("div");
+  toast.className = "undo-toast";
+  toast.innerHTML = `<span>已删除「${esc(task.title)}」</span><button type="button">撤销</button>`;
+  toast.querySelector("button").addEventListener("click", () => {
+    ctx.commit((d) => d.tasks.splice(Math.min(at, d.tasks.length), 0, task));
+    toast.remove();
+  });
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
+}
+
 export default {
   id: "today",
   title: "今日",
@@ -101,13 +114,15 @@ export default {
       const btn = e.target.closest(".task-del");
       if (!btn) return;
       const id = btn.dataset.del;
-      const task = ctx.doc.tasks.find((t) => t.id === id);
-      if (!task) return;
-      if (!confirm(`删除「${task.title}」？删除会同步到所有设备。`)) return;
+      let removed = null;
+      let removedAt = -1;
       ctx.commit((d) => {
-        const i = d.tasks.findIndex((t) => t.id === id);
-        if (i > -1) d.tasks.splice(i, 1);
+        const idx = d.tasks.findIndex((t) => t.id === id);
+        if (idx < 0) return;
+        removedAt = idx;
+        [removed] = d.tasks.splice(idx, 1);
       });
+      if (removed) showUndo(removed, removedAt);
     });
 
     root.querySelector("#export-btn").addEventListener("click", () => {
