@@ -2,6 +2,8 @@
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
+import { mountTimerActions } from "./actions.js?v=12";
+
 const TIMER_URL = "http://127.0.0.1:8765/";
 const FALLBACK_GAMES = [
   { id: "warframe", label: "Warframe（战甲）", short: "战甲" },
@@ -29,12 +31,27 @@ function template() {
       </nav>
       <div class="game-meta">
         <span id="game-chip" class="game-chip" role="status">正在连接计时器…</span>
-        <a class="game-link" href="${TIMER_URL}" target="_blank" rel="noopener">计时设置</a>
       </div>
     </header>
     <div id="game-summary"></div>
     <section class="game-card" aria-labelledby="game-status-title">
-      <h2 id="game-status-title" class="game-section-title">游戏计时</h2>
+      <div class="game-section-head">
+        <h2 id="game-status-title" class="game-section-title">游戏计时</h2>
+        <button id="game-add" class="game-button" type="button" aria-controls="game-add-form" aria-expanded="false" disabled>＋ 新增游戏</button>
+      </div>
+      <form id="game-add-form" class="game-form" hidden>
+        <div class="game-form-row">
+          <label>游戏名<input name="label" maxlength="24" required></label>
+          <label>通知简称（选填）<input name="short" maxlength="6"></label>
+        </div>
+        <label>进程名<input name="procs" maxlength="256" placeholder="例如 eldenring.exe" required></label>
+        <p class="game-hint">在任务管理器的「详细信息」中查看进程名，多个进程用逗号隔开。</p>
+        <div class="game-form-actions">
+          <button name="save" class="game-button game-button-primary" type="submit">保存并开始监控</button>
+          <button class="game-button" type="button" data-cancel>取消</button>
+        </div>
+      </form>
+      <p id="game-add-status" class="game-feedback" role="status"></p>
       <ul id="game-list" class="game-list"></ul>
       <p class="game-hint">启动或退出游戏后，计时状态会自动更新。</p>
     </section>
@@ -46,6 +63,29 @@ function template() {
       <h2 id="game-week-title" class="game-section-title">本周积分</h2>
       <div id="game-week-data"></div>
     </section>
+    <section id="game-rules" class="game-card" aria-labelledby="game-rules-title" hidden>
+      <h2 id="game-rules-title" class="game-section-title">周末加时与计时规则</h2>
+      <div id="game-rules-data"></div>
+    </section>
+    <section class="game-card" aria-labelledby="game-notify-title">
+      <div class="game-section-head">
+        <h2 id="game-notify-title" class="game-section-title">计时提醒</h2>
+        <button id="game-notify" class="game-button" type="button">开启系统提醒</button>
+      </div>
+      <p class="game-hint">游戏开始、结算、超时和收工提醒会显示在当前页面。</p>
+      <p id="game-notify-status" class="game-feedback" role="status"></p>
+    </section>
+    <section class="game-card" aria-labelledby="game-audit-title">
+      <h2 id="game-audit-title" class="game-section-title">纠错记录</h2>
+      <form id="game-audit-form" class="game-form">
+        <label>纠错说明<textarea name="note" maxlength="200" rows="2" placeholder="例如：挂机忘关游戏 20 分钟" required></textarea></label>
+        <p class="game-hint">纠错说明会存入计时记录，供回看。</p>
+        <button name="save" class="game-button game-button-primary" type="submit" disabled>保存纠错说明</button>
+      </form>
+      <p id="game-audit-status" class="game-feedback" role="status"></p>
+      <ul id="game-audits" class="game-audits"></ul>
+    </section>
+    <ul id="game-messages" class="game-messages" aria-live="polite"></ul>
   </section>`;
 }
 
@@ -102,6 +142,7 @@ function weekView(week, rule) {
   const days = week.days.map((day) => `<li ${day.is_today ? 'aria-current="date"' : ""}>
       <span>${esc(day.label)}</span>
       <small>${esc(day.short_date)}</small>
+      <small>${day.status === "future" ? "—" : fmtMin(day.total_minutes)}</small>
       <strong>${day.status === "future" ? "—" : `${day.points > 0 ? "+" : ""}${day.points} 分`}</strong>
     </li>`).join("");
   return `<dl class="game-points">
@@ -111,6 +152,23 @@ function weekView(week, rule) {
       <div><dt>可换周末加时</dt><dd>${extra} 分钟</dd></div>
     </dl>
     <ul class="game-days" aria-label="本周每日积分">${days}</ul>`;
+}
+
+function rulesView(today, rule) {
+  const weekend = today.is_weekend
+    ? `<li>今天已用加时 ${fmtMin(today.extra_used_minutes)}，可用额度 ${fmtMin(today.extra_allowed_minutes)}。</li>`
+    : "";
+  const late = rule.late_warn && rule.late_stop
+    ? `<li>${esc(rule.late_warn)} 提醒收工，${esc(rule.late_stop)} 为收工时间。</li>`
+    : "";
+  return `<ul class="game-rules">
+      <li>工作日 ≤${rule.weekday_early_line} 分钟得 ${rule.weekday_points + rule.weekday_early_bonus} 分，≤${rule.weekday_plan + rule.grace_minutes} 分钟得 ${rule.weekday_points} 分，超出得 0 分。</li>
+      <li>周末每天基础 ${fmtMin(rule.weekend_base)}，上限 ${fmtMin(rule.weekend_cap)}。每 ${rule.points_per_block} 分可换 ${fmtMin(rule.block_minutes)}，单日最多加 ${fmtMin(rule.weekend_extra_max)}。</li>
+      ${weekend}
+      ${late}
+      <li>同一时段运行多个游戏只计一次，积分在周一重置。</li>
+      <li>纠错说明用于留档，当前时长和积分仍按计时器结算。</li>
+    </ul>`;
 }
 
 function render(root, state, isLive) {
@@ -130,6 +188,7 @@ function render(root, state, isLive) {
         </div>
         <span class="game-sub"></span>
         <span class="game-today"></span>
+        <button class="game-button game-remove" type="button" data-remove-game="${esc(game.id)}" disabled>移除</button>
       </li>`).join("");
   }
   games.forEach((game, index) => {
@@ -138,30 +197,44 @@ function render(root, state, isLive) {
     row.querySelector(".game-name").textContent = game.label;
     row.querySelector(".game-sub").textContent = state ? gameStatus(game) : "待连接";
     row.querySelector(".game-today").textContent = game.today_minutes == null ? "—" : `今日 ${fmtMin(game.today_minutes)}`;
+    const remove = row.querySelector("[data-remove-game]");
+    remove.dataset.running = String(Boolean(game.running));
+    remove.setAttribute("aria-label", `移除 ${game.label}`);
   });
 
   root.querySelector("#game-settlement").hidden = !state;
   root.querySelector("#game-week").hidden = !state;
+  root.querySelector("#game-rules").hidden = !state;
   if (state) {
     root.querySelector("#game-settlement-data").innerHTML = settlementView(state.last_settlement);
     root.querySelector("#game-week-data").innerHTML = weekView(state.week, state.rule);
+    root.querySelector("#game-rules-data").innerHTML = rulesView(state.today, state.rule);
+    root.querySelector("#game-audits").innerHTML = (state.audits ?? []).slice().reverse().map((audit) =>
+      `<li><time datetime="${esc(audit.ts)}">${esc(audit.ts.slice(0, 16).replace("T", " "))}</time><span>${esc(audit.note)}</span></li>`
+    ).join("");
   }
 }
 
 function watchTimer(onState) {
   let stream, request, pollId, retryId, fallbackId;
-  let settlementCursor, lastSettlement;
+  let eventCursor, legacyEvents = [];
 
-  async function readLegacySettlement(cursor, signal) {
-    if (cursor === 0) return null;
-    if (cursor !== settlementCursor) {
-      const response = await fetch(`${TIMER_URL}api/events`, { cache: "no-store", signal });
-      if (!response.ok) return lastSettlement;
-      const { events } = await response.json();
-      lastSettlement = events.findLast((event) => event.kind === "end") ?? null;
-      settlementCursor = cursor;
+  async function readLegacyEvents(state, signal) {
+    if (state.last_event_id !== eventCursor) {
+      if (state.last_event_id === 0) {
+        legacyEvents = [];
+        eventCursor = 0;
+      } else {
+        const response = await fetch(`${TIMER_URL}api/events`, { cache: "no-store", signal });
+        if (response.ok) {
+          const result = await response.json();
+          legacyEvents = result.events.filter((event) => event.kind !== "audit");
+          eventCursor = result.last_event_id;
+        }
+      }
     }
-    return lastSettlement;
+    state.recent_events = legacyEvents;
+    state.last_settlement ??= legacyEvents.findLast((event) => event.kind === "end") ?? null;
   }
 
   async function poll() {
@@ -174,8 +247,8 @@ function watchTimer(onState) {
       const response = await fetch(`${TIMER_URL}api/state`, { cache: "no-store", signal: controller.signal });
       if (response.ok) {
         state = await response.json();
-        if (!Object.hasOwn(state, "last_settlement")) {
-          state.last_settlement = await readLegacySettlement(state.last_event_id, controller.signal);
+        if (!Object.hasOwn(state, "recent_events")) {
+          await readLegacyEvents(state, controller.signal);
         }
       }
     } catch {
@@ -240,7 +313,15 @@ export default {
 
     root.querySelector("#game-back").addEventListener("click", context.nav.back);
     root.querySelector("#game-home").addEventListener("click", context.nav.home);
-    stopWatching = watchTimer((state, isLive) => render(root, state, isLive));
+    const actions = mountTimerActions(root, TIMER_URL);
+    const stopTimer = watchTimer((state, isLive) => {
+      render(root, state, isLive);
+      actions.update(state);
+    });
+    stopWatching = () => {
+      stopTimer();
+      actions.stop();
+    };
   },
   unmount() {
     stopWatching?.();
