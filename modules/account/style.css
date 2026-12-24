@@ -145,3 +145,13 @@
 .acc-conflict p {
   margin: 0;
 }
+
+.acc-pref {
+  margin-top: 14px;
+}
+
+.acc-pref-t {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+}

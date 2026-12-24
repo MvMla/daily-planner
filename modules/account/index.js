@@ -62,6 +62,14 @@ function render() {
   } else {
     body = loggedView(s);
   }
+  const nav = ctx.nav;
+  const home = nav ? nav.getHome() : "today";
+  const homeOpts = nav
+    ? nav
+        .routes()
+        .map((r) => `<option value="${esc(r.id)}"${r.id === home ? " selected" : ""}>${esc(r.title)}（#${esc(r.id)}）</option>`)
+        .join("")
+    : "";
   root.innerHTML = `<section class="acc">
       <header class="acc-head">
         <a class="acc-back" href="#today">← 返回今日</a>
@@ -69,6 +77,16 @@ function render() {
       </header>
       ${msg ? `<p class="acc-msg">${esc(msg)}</p>` : ""}
       ${body}
+      ${
+        nav
+          ? `<div class="acc-card acc-pref">
+        <p class="acc-pref-t">主页设置</p>
+        <label class="acc-label" for="acc-home">点「主页」按钮时回到的页面</label>
+        <select id="acc-home" class="acc-input">${homeOpts}</select>
+        <p class="acc-hint">默认是今日页；改完立即生效，保存在本机浏览器（不随云同步）。</p>
+      </div>`
+          : ""
+      }
     </section>`;
   bind();
 }
@@ -156,6 +174,18 @@ function bind() {
       render();
     });
   });
+
+  const homeSel = root.querySelector("#acc-home");
+  if (homeSel) {
+    homeSel.addEventListener("change", () => {
+      if (!ctx.nav) return;
+      const id = homeSel.value;
+      ctx.nav.setHome(id);
+      const picked = ctx.nav.routes().find((r) => r.id === id);
+      msg = `主页已设为「${picked ? picked.title : id}」。`;
+      render();
+    });
+  }
 }
 
 export default {

@@ -23,6 +23,10 @@ function template() {
   return `<section class="game">
     <header class="game-head">
       <h1 class="game-title">游戏</h1>
+      <div class="game-nav">
+        <button type="button" id="game-back" class="game-nav-btn" title="返回上一页">← 返回</button>
+        <button type="button" id="game-home" class="game-nav-btn" title="回到主页">主页</button>
+      </div>
       <div class="game-meta">
         <span id="game-chip" class="game-chip">检查计时服务…</span>
         <button type="button" id="game-open" class="game-link">打开计时界面</button>
@@ -140,6 +144,16 @@ export default {
     root.querySelector("#game-open").addEventListener("click", openTimer);
 
     root.addEventListener("click", (e) => {
+      if (ctx && ctx.nav) {
+        if (e.target.closest("#game-back")) {
+          ctx.nav.back();
+          return;
+        }
+        if (e.target.closest("#game-home")) {
+          ctx.nav.home();
+          return;
+        }
+      }
       const play = e.target.closest("[data-play]");
       if (play) {
         openTimer();

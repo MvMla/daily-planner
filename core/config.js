@@ -5,3 +5,6 @@
 export const SUPABASE_URL = "https://cjwwygvikcywyebbdojp.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Snzt35C4O3yt9wPrE0m0mg_oJynKlO_";
 export const TABLE = "planner_docs";
+
+// 默认主页（可被 localStorage 里的 daily-planner:settings.home 覆盖，在「同步与账号」页可改）
+export const DEFAULT_HOME = "today";

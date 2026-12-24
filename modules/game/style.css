@@ -19,6 +19,33 @@
   color: var(--accent);
 }
 
+.game-head {
+  align-items: center;
+}
+
+.game-nav {
+  display: flex;
+  gap: 6px;
+  margin-left: 2px;
+  margin-right: auto;
+}
+
+.game-nav-btn {
+  padding: 3px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.game-nav-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .game-meta {
   display: flex;
   align-items: baseline;
