@@ -4,6 +4,7 @@ import { load, save, todayKey } from "./storage.js?v=7";
 import { createSync } from "./sync.js?v=7";
 import today from "../modules/today/index.js?v=7";
 import account from "../modules/account/index.js?v=7";
+import game from "../modules/game/index.js?v=7";
 
 const doc = load();
 const listeners = new Set();
@@ -45,7 +46,7 @@ const sync = createSync({
 ctx.sync = sync;
 
 // W2 起在这里追加 inbox、week 等模块
-const modules = { today, account };
+const modules = { today, game, account };
 
 let current = null;
 function route() {

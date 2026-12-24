@@ -12,6 +12,7 @@ function template() {
       <h1 class="today-title">今日</h1>
       <div class="today-meta">
         <span class="today-date">${d.getMonth() + 1} 月 ${d.getDate()} 日</span>
+        <a class="today-sync" href="#game">游戏</a>
         <a id="sync-chip" class="today-sync" href="#account"></a>
       </div>
     </header>
