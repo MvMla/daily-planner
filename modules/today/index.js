@@ -20,6 +20,9 @@ function template() {
       <button type="submit">加</button>
     </form>
     <ul id="today-list" class="task-list"></ul>
+    <div class="today-foot">
+      <button type="button" id="export-btn" class="today-export">导出 JSON</button>
+    </div>
   </section>`;
 }
 
@@ -91,6 +94,18 @@ export default {
         t.status = e.target.checked ? "done" : "inbox";
         t.doneOn = e.target.checked ? ctx.todayKey() : null;
       });
+    });
+
+    root.querySelector("#export-btn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(ctx.doc, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily-planner-${ctx.todayKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
     offs.forEach((fn) => fn());

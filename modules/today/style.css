@@ -134,3 +134,23 @@
   border: 1px dashed var(--line);
   box-shadow: none;
 }
+
+.today-foot {
+  margin-top: 16px;
+  text-align: right;
+}
+
+.today-export {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.today-export:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}

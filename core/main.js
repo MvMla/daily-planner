@@ -1,9 +1,9 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, save, todayKey } from "./storage.js?v=4";
-import { createSync } from "./sync.js?v=4";
-import today from "../modules/today/index.js?v=4";
-import account from "../modules/account/index.js?v=4";
+import { load, save, todayKey } from "./storage.js?v=5";
+import { createSync } from "./sync.js?v=5";
+import today from "../modules/today/index.js?v=5";
+import account from "../modules/account/index.js?v=5";
 
 const doc = load();
 const listeners = new Set();
