@@ -1,0 +1,306 @@
+// core/sync.js —— 登录、拉取、推送与冲突处理
+// 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js";
+
+const META_KEY = "daily-planner:sync-meta";
+const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
+
+const client = configured
+  ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    })
+  : null;
+
+const LABELS = {
+  local: "仅本机",
+  anon: "未登录 · 点此同步",
+  idle: "已同步",
+  syncing: "同步中…",
+  pending: "待同步…",
+  offline: "离线，联网后自动同步",
+  error: "同步失败，点此重试",
+  conflict: "有冲突，点此处理",
+};
+
+export function createSync({ getDoc, replaceDoc }) {
+  const listeners = new Set();
+  let status = configured ? "anon" : "local";
+  let session = null;
+  let lastError = "";
+  let remoteConflict = null;
+  let timer = null;
+  let queue = Promise.resolve();
+
+  let meta = readMeta();
+
+  function readMeta() {
+    try {
+      const m = JSON.parse(localStorage.getItem(META_KEY) || "null");
+      if (m && typeof m.rev === "number") {
+        return { rev: m.rev, dirty: !!m.dirty, updatedAt: m.updatedAt || 0 };
+      }
+    } catch {
+      /* ignore broken meta */
+    }
+    return { rev: 0, dirty: false, updatedAt: 0 };
+  }
+
+  const writeMeta = () => localStorage.setItem(META_KEY, JSON.stringify(meta));
+  const emit = () => listeners.forEach((fn) => fn());
+  const setStatus = (s) => {
+    if (status !== s) {
+      status = s;
+      emit();
+    }
+  };
+  const uid = () => (session && session.user ? session.user.id : null);
+
+  function hasContent() {
+    const d = getDoc();
+    return (
+      (d.tasks && d.tasks.length > 0) ||
+      (d.stages && d.stages.length > 0) ||
+      Object.keys(d.dailyLogs || {}).length > 0
+    );
+  }
+
+  async function fetchRow() {
+    const { data, error } = await client
+      .from(TABLE)
+      .select("doc, rev, updated_at")
+      .eq("owner_id", uid())
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function insertRow(rev) {
+    const { error } = await client
+      .from(TABLE)
+      .upsert({ owner_id: uid(), doc: getDoc(), rev, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+
+  async function updateRow(rev, guardRev) {
+    let q = client
+      .from(TABLE)
+      .update({ doc: getDoc(), rev, updated_at: new Date().toISOString() })
+      .eq("owner_id", uid());
+    if (typeof guardRev === "number") q = q.eq("rev", guardRev);
+    const { data, error } = await q.select("rev");
+    if (error) throw error;
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  function adoptRemote(remote) {
+    if (remote && remote.doc) replaceDoc(remote.doc);
+    meta.rev = remote ? remote.rev : 0;
+    meta.dirty = false;
+    meta.updatedAt = Date.now();
+    writeMeta();
+    remoteConflict = null;
+  }
+
+  async function pull() {
+    if (!configured || !session) return setStatus(configured ? "anon" : "local");
+    if (!navigator.onLine) return setStatus("offline");
+    setStatus("syncing");
+    try {
+      const remote = await fetchRow();
+
+      if (!remote) {
+        const rev = Math.max(meta.rev, 0) + 1;
+        await insertRow(rev);
+        meta.rev = rev;
+        meta.dirty = false;
+        meta.updatedAt = Date.now();
+        writeMeta();
+        return setStatus("idle");
+      }
+
+      if (remote.rev > meta.rev) {
+        // 本机从未同步过但已有内容，云端也已有内容 → 让人选，别静默覆盖
+        if (meta.dirty || (meta.rev === 0 && hasContent())) {
+          remoteConflict = remote;
+          return setStatus("conflict");
+        }
+        adoptRemote(remote);
+        return setStatus("idle");
+      }
+
+      if (meta.dirty || remote.rev < meta.rev) {
+        const rev = Math.max(remote.rev, meta.rev) + 1;
+        const ok = await updateRow(rev, remote.rev);
+        if (!ok) {
+          remoteConflict = await fetchRow();
+          return setStatus("conflict");
+        }
+        meta.rev = rev;
+        meta.dirty = false;
+        meta.updatedAt = Date.now();
+        writeMeta();
+        return setStatus("idle");
+      }
+
+      meta.updatedAt = Date.now();
+      writeMeta();
+      setStatus("idle");
+    } catch (e) {
+      lastError = String((e && e.message) || e);
+      setStatus(navigator.onLine ? "error" : "offline");
+    }
+  }
+
+  function flush() {
+    if (!configured || !session) return Promise.resolve();
+    queue = queue
+      .then(async () => {
+        if (!meta.dirty) return;
+        await pull();
+      })
+      .catch(() => {});
+    return queue;
+  }
+
+  function localChanged() {
+    meta.dirty = true;
+    meta.updatedAt = Date.now();
+    writeMeta();
+    if (!configured || !session) return;
+    setStatus("pending");
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      flush();
+    }, 700);
+  }
+
+  async function signIn(email, password) {
+    if (!configured) throw new Error("未配置云端地址");
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    session = data.session;
+    setStatus("idle");
+    await pull();
+  }
+
+  async function signUp(email, password) {
+    if (!configured) throw new Error("未配置云端地址");
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
+    if (error) throw error;
+    session = data.session || null;
+    if (session) {
+      setStatus("idle");
+      await pull();
+    }
+    return { needsConfirm: !session };
+  }
+
+  async function signOut() {
+    try {
+      await client.auth.signOut();
+    } finally {
+      session = null;
+      remoteConflict = null;
+      setStatus("anon");
+    }
+  }
+
+  async function syncNow() {
+    if (session) await pull();
+  }
+
+  async function resolve(choice) {
+    if (status !== "conflict") return;
+    setStatus("syncing");
+    try {
+      const base = remoteConflict || (await fetchRow());
+      if (choice === "remote") {
+        adoptRemote(base);
+        return setStatus("idle");
+      }
+      const rev = (base ? base.rev : meta.rev) + 1;
+      if (base) {
+        const ok = await updateRow(rev, base.rev);
+        if (!ok) {
+          remoteConflict = await fetchRow();
+          return setStatus("conflict");
+        }
+      } else {
+        await insertRow(rev);
+      }
+      meta.rev = rev;
+      meta.dirty = false;
+      meta.updatedAt = Date.now();
+      writeMeta();
+      remoteConflict = null;
+      setStatus("idle");
+    } catch (e) {
+      lastError = String((e && e.message) || e);
+      setStatus("error");
+    }
+  }
+
+  function state() {
+    return {
+      configured,
+      status,
+      label: LABELS[status] || status,
+      signedIn: !!session,
+      email: session && session.user ? session.user.email || "" : "",
+      lastError,
+      lastSyncAt: meta.updatedAt || 0,
+    };
+  }
+
+  async function init() {
+    if (!configured) {
+      setStatus("local");
+      return;
+    }
+    try {
+      const { data } = await client.auth.getSession();
+      session = data.session || null;
+    } catch {
+      session = null;
+    }
+    if (session) await pull();
+    else setStatus("anon");
+
+    client.auth.onAuthStateChange((event, s) => {
+      if (event === "SIGNED_OUT") {
+        session = null;
+        setStatus("anon");
+      } else if (s && s.user && !session) {
+        session = s;
+        pull();
+      }
+    });
+
+    window.addEventListener("online", () => {
+      if (session) pull();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && session) pull();
+    });
+  }
+
+  return {
+    init,
+    localChanged,
+    state,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    signIn,
+    signUp,
+    signOut,
+    syncNow,
+    resolve,
+  };
+}

@@ -18,8 +18,31 @@
   color: var(--accent);
 }
 
+.today-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
 .today-date {
   font-size: 13px;
+  color: var(--muted);
+}
+
+.today-sync {
+  font-size: 12.5px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.today-sync[data-status="conflict"],
+.today-sync[data-status="error"],
+.today-sync[data-status="offline"] {
+  color: #b45309;
+}
+
+.today-sync[data-status="local"],
+.today-sync[data-status="anon"] {
   color: var(--muted);
 }
 

@@ -10,7 +10,10 @@ function template() {
   return `<section class="today">
     <header class="today-head">
       <h1 class="today-title">今日</h1>
-      <span class="today-date">${d.getMonth() + 1} 月 ${d.getDate()} 日</span>
+      <div class="today-meta">
+        <span class="today-date">${d.getMonth() + 1} 月 ${d.getDate()} 日</span>
+        <a id="sync-chip" class="today-sync" href="#account"></a>
+      </div>
     </header>
     <form id="add-form" class="add-form" autocomplete="off">
       <input id="task-title" maxlength="40" placeholder="加一件事，回车保存">
@@ -21,6 +24,12 @@ function template() {
 }
 
 function render() {
+  const chip = root.querySelector("#sync-chip");
+  if (chip && ctx.sync) {
+    const s = ctx.sync.state();
+    chip.textContent = s.label;
+    chip.dataset.status = s.status;
+  }
   const today = ctx.todayKey();
   const items = ctx.doc.tasks.filter((t) => t.status !== "done" || t.doneOn === today);
   const list = root.querySelector("#today-list");
@@ -84,6 +93,7 @@ export default {
     });
 
     ctx.on(render);
+    if (ctx.sync) ctx.sync.subscribe(render);
     render();
   },
 };

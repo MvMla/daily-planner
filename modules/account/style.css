@@ -1,0 +1,147 @@
+/* modules/account/style.css —— 同步与账号页专属样式 */
+
+.acc {
+  padding-top: 8px;
+}
+
+.acc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.acc-back {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.acc-back:hover {
+  color: var(--accent);
+}
+
+.acc-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.acc-form,
+.acc-card {
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.acc-label {
+  display: block;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.acc-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.acc-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.acc-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.acc-btn {
+  padding: 9px 16px;
+  font-size: 14px;
+  color: #fff;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.acc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.acc-btn-ghost {
+  color: var(--accent);
+  background: transparent;
+}
+
+.acc-hint {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.acc-msg {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+.acc-who {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.acc-state {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.acc-state[data-status="conflict"],
+.acc-state[data-status="error"],
+.acc-state[data-status="offline"] {
+  color: #b45309;
+}
+
+.acc-last {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.acc-err {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: #b45309;
+}
+
+.acc-conflict {
+  margin-top: 14px;
+  padding: 12px;
+  font-size: 13.5px;
+  background: #fff8e6;
+  border: 1px solid #f0d58a;
+  border-radius: var(--radius);
+}
+
+.acc-conflict p {
+  margin: 0;
+}

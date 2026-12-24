@@ -1,7 +1,9 @@
-// core/main.js —— 启动、模块表、hash 路由与唯一数据源
+// core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
 import { load, save, todayKey } from "./storage.js";
+import { createSync } from "./sync.js";
 import today from "../modules/today/index.js";
+import account from "../modules/account/index.js";
 
 const doc = load();
 const listeners = new Set();
@@ -14,6 +16,7 @@ const ctx = {
     mutator(doc);
     save(doc);
     listeners.forEach((fn) => fn());
+    sync.localChanged();
   },
   on(fn) {
     listeners.add(fn);
@@ -21,8 +24,19 @@ const ctx = {
   },
 };
 
+const sync = createSync({
+  getDoc: () => doc,
+  replaceDoc(next) {
+    Object.keys(doc).forEach((k) => delete doc[k]);
+    Object.assign(doc, next || { schemaVersion: 2, tasks: [], dailyLogs: {}, stages: [] });
+    save(doc);
+    listeners.forEach((fn) => fn());
+  },
+});
+ctx.sync = sync;
+
 // W2 起在这里追加 inbox、week 等模块
-const modules = { today };
+const modules = { today, account };
 
 function route() {
   const id = (location.hash.replace("#", "") || "today").split("/")[0];
@@ -32,4 +46,5 @@ function route() {
 }
 
 window.addEventListener("hashchange", route);
+sync.init();
 route();
