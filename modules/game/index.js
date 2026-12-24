@@ -8,7 +8,7 @@ const FALLBACK_GAMES = [
   { id: "overwatch", label: "守望先锋", short: "守望" },
 ];
 
-let ctx, root, timerId = null, alive = false;
+let root, timerId = null, alive = false;
 let snap = { online: false, state: null, checkedAt: 0 };
 
 const esc = (s) =>
@@ -23,10 +23,11 @@ function template() {
   return `<section class="game">
     <header class="game-head">
       <h1 class="game-title">游戏</h1>
-      <div class="game-nav">
+      <nav class="game-nav" aria-label="游戏页导航">
         <button type="button" id="game-back" class="game-nav-btn" title="返回上一页">← 返回</button>
         <button type="button" id="game-home" class="game-nav-btn" title="回到主页">主页</button>
-      </div>
+        <a class="game-link" href="#account">主页设置</a>
+      </nav>
       <div class="game-meta">
         <span id="game-chip" class="game-chip">检查计时服务…</span>
         <button type="button" id="game-open" class="game-link">打开计时界面</button>
@@ -136,26 +137,16 @@ export default {
   id: "game",
   title: "游戏",
   mount(el, context) {
-    ctx = context;
     root = el;
     alive = true;
     root.innerHTML = template();
 
+    root.querySelector("#game-back").addEventListener("click", context.nav.back);
+    root.querySelector("#game-home").addEventListener("click", context.nav.home);
     root.querySelector("#game-open").addEventListener("click", openTimer);
 
-    root.addEventListener("click", (e) => {
-      if (ctx && ctx.nav) {
-        if (e.target.closest("#game-back")) {
-          ctx.nav.back();
-          return;
-        }
-        if (e.target.closest("#game-home")) {
-          ctx.nav.home();
-          return;
-        }
-      }
-      const play = e.target.closest("[data-play]");
-      if (play) {
+    root.querySelector("#game-body").addEventListener("click", (e) => {
+      if (e.target.closest("[data-play]")) {
         openTimer();
         return;
       }

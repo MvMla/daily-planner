@@ -6,9 +6,10 @@
 
 .game-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   margin-bottom: 18px;
 }
 
@@ -19,13 +20,11 @@
   color: var(--accent);
 }
 
-.game-head {
-  align-items: center;
-}
-
 .game-nav {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-left: 2px;
   margin-right: auto;
 }
@@ -39,6 +38,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .game-nav-btn:hover {

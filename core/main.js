@@ -1,11 +1,11 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, save, todayKey } from "./storage.js?v=8";
-import { createSync } from "./sync.js?v=8";
-import { DEFAULT_HOME } from "./config.js?v=8";
-import today from "../modules/today/index.js?v=8";
-import account from "../modules/account/index.js?v=8";
-import game from "../modules/game/index.js?v=8";
+import { load, save, todayKey } from "./storage.js?v=9";
+import { createSync } from "./sync.js?v=9";
+import { DEFAULT_HOME } from "./config.js?v=9";
+import today from "../modules/today/index.js?v=9";
+import account from "../modules/account/index.js?v=9";
+import game from "../modules/game/index.js?v=9";
 
 const doc = load();
 const listeners = new Set();
@@ -51,7 +51,6 @@ const modules = { today, game, account };
 
 // 主页可配置：localStorage daily-planner:settings.home，缺省取 core/config.js 的 DEFAULT_HOME
 const SETTINGS_KEY = "daily-planner:settings";
-const navStack = [];
 
 function readSettings() {
   try {
@@ -63,32 +62,29 @@ function readSettings() {
 
 function getHome() {
   const want = readSettings().home;
-  if (want && modules[want]) return want;
-  return modules[DEFAULT_HOME] ? DEFAULT_HOME : "today";
+  if (Object.hasOwn(modules, want)) return want;
+  return Object.hasOwn(modules, DEFAULT_HOME) ? DEFAULT_HOME : Object.keys(modules)[0];
 }
 
 ctx.nav = {
   back() {
-    let target;
-    if (navStack.length > 1) {
-      navStack.pop();
-      target = navStack[navStack.length - 1] || getHome();
-    } else {
-      target = getHome();
+    if (history.state?.dailyPlannerHasPrevious) {
+      history.back();
+      return;
     }
-    const wantHash = "#" + target;
-    if (location.hash === wantHash) route();
-    else location.hash = wantHash;
+    const homeHash = "#" + getHome();
+    if (location.hash !== homeHash) {
+      history.replaceState(history.state, "", homeHash);
+      route();
+    }
   },
   home() {
-    const target = getHome();
-    const wantHash = "#" + target;
-    if (location.hash === wantHash) route();
-    else location.hash = wantHash;
+    const homeHash = "#" + getHome();
+    if (location.hash !== homeHash) location.hash = homeHash;
   },
   getHome,
   setHome(id) {
-    if (!modules[id]) return false;
+    if (!Object.hasOwn(modules, id)) return false;
     const s = readSettings();
     s.home = id;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -101,6 +97,11 @@ ctx.nav = {
 
 let current = null;
 function route() {
+  // Mark each history entry so Back stays inside the planner, including after a reload.
+  if (typeof history.state?.dailyPlannerHasPrevious !== "boolean") {
+    history.replaceState({ ...history.state, dailyPlannerHasPrevious: current !== null }, "");
+  }
+
   if (current && typeof current.unmount === "function") {
     try {
       current.unmount();
@@ -109,11 +110,10 @@ function route() {
     }
   }
   const raw = (location.hash.replace("#", "") || "").split("/")[0];
-  const id = modules[raw] ? raw : getHome();
-  if (navStack[navStack.length - 1] !== id) navStack.push(id);
+  const id = Object.hasOwn(modules, raw) ? raw : getHome();
   const view = document.querySelector("#view");
   view.innerHTML = "";
-  current = modules[id] || modules.today;
+  current = modules[id];
   current.mount(view, ctx);
 }
 
