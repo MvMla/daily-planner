@@ -225,23 +225,6 @@
   color: #fff;
 }
 
-.game-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.game-btn {
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
 .game-hint {
   margin: 0;
   font-size: 12px;
@@ -249,23 +232,9 @@
   color: var(--muted);
 }
 
-.game-hint code {
-  background: var(--accent-soft);
-  border-radius: 4px;
-  padding: 1px 5px;
-}
-
 .game-offline-t {
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
   color: #b45309;
-}
-
-.game-steps {
-  margin: 0 0 8px;
-  padding-left: 18px;
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--text);
 }

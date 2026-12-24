@@ -1,11 +1,11 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, save, todayKey } from "./storage.js?v=9";
-import { createSync } from "./sync.js?v=9";
-import { DEFAULT_HOME } from "./config.js?v=9";
-import today from "../modules/today/index.js?v=9";
-import account from "../modules/account/index.js?v=9";
-import game from "../modules/game/index.js?v=9";
+import { load, save, todayKey } from "./storage.js?v=10";
+import { createSync } from "./sync.js?v=10";
+import { DEFAULT_HOME } from "./config.js?v=10";
+import today from "../modules/today/index.js?v=10";
+import account from "../modules/account/index.js?v=10";
+import game from "../modules/game/index.js?v=10";
 
 const doc = load();
 const listeners = new Set();

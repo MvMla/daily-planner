@@ -1,6 +1,6 @@
 // modules/game/index.js —— 游戏页：展示自动计时状态，选游戏即打开计时界面
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
-// 本模块只做两件事：读它的 /api/state 展示今日进度，点游戏时打开它的页面。
+// 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
 const TIMER_URL = "http://127.0.0.1:8765/";
 const FALLBACK_GAMES = [
@@ -8,8 +8,7 @@ const FALLBACK_GAMES = [
   { id: "overwatch", label: "守望先锋", short: "守望" },
 ];
 
-let root, timerId = null, alive = false;
-let snap = { online: false, state: null, checkedAt: 0 };
+let stopWatching;
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -33,19 +32,13 @@ function template() {
         <button type="button" id="game-open" class="game-link">打开计时界面</button>
       </div>
     </header>
-    <div id="game-body"></div>
+    <div id="game-summary"></div>
+    <ul id="game-list" class="game-list"></ul>
+    <p class="game-hint">点「开始游玩」会打开计时界面。启动或退出游戏后，计时状态会在这里自动更新。</p>
   </section>`;
 }
 
-function gamesList() {
-  const s = snap.state;
-  if (!s || !s.games) return FALLBACK_GAMES;
-  return Object.values(s.games);
-}
-
-function heroView() {
-  const s = snap.state;
-  if (!s) return "";
+function heroView(s) {
   const t = s.today, wk = s.week, r = s.rule;
   const base = t.is_weekend ? t.base_minutes : t.plan_minutes;
   const maxV = Math.max(t.is_weekend ? t.cap_minutes : t.plan_minutes * 1.25, t.total_minutes, 1);
@@ -69,64 +62,106 @@ function heroView() {
 
 function offlineView() {
   return `<div class="game-card game-offline">
-      <p class="game-offline-t">计时服务未启动（${esc(TIMER_URL)} 连不上）</p>
-      <p class="game-hint">自动计时靠它常驻后台，起来一次就行：</p>
-      <ol class="game-steps">
-        <li>双击桌面「游戏计时」快捷方式（或开始菜单启动项里的 game-timer），服务会被拉起来并打开界面；</li>
-        <li>回到这里点「重新检查」，在线后选游戏即可直接打开计时界面。</li>
-      </ol>
-      <p class="game-hint">手动方式：在 game-timer 目录运行 <code>python timer_server.py</code>。</p>
-    </div>`;
+    <p class="game-offline-t">正在等待本机计时服务</p>
+    <p class="game-hint">双击桌面「游戏计时」启动服务，网页会自动连上。若浏览器询问是否允许访问本地网络，请选择允许。</p>
+  </div>`;
 }
 
-function bodyView() {
-  const games = gamesList();
-  const rows = games
-    .map((g) => {
-      const running = g.running;
-      const mins = g.today_minutes != null ? fmtMin(g.today_minutes) : "—";
-      return `<li class="game-item">
-          <div class="game-item-main">
-            <span class="game-dot ${running ? "on" : ""}"></span>
-            <span class="game-name">${esc(g.label)}</span>
-            <span class="game-sub">${running ? "计时中" : `今日 ${mins}`}</span>
-          </div>
-          <button type="button" class="game-play" data-play="${esc(g.id)}">开始游玩 →</button>
-        </li>`;
-    })
-    .join("");
-
-  return `${snap.online ? heroView() : offlineView()}
-    <ul class="game-list">${rows}</ul>
-    <div class="game-foot">
-      <button type="button" id="game-recheck" class="game-btn">重新检查</button>
-      <p class="game-hint">点「开始游玩」只会打开计时界面；<b>游戏启动后自动开始计时、退出自动结算</b>，不需要在这里或界面里点任何开关。想加新游戏改 game-timer/config.json 的 games。</p>
-    </div>`;
+function gameStatus(game) {
+  if (!game.running) {
+    return game.today_minutes == null ? "—" : `今日 ${fmtMin(game.today_minutes)}`;
+  }
+  const seconds = game.session_elapsed_sec;
+  if (seconds == null) return "计时中";
+  const minutes = Math.floor(seconds / 60);
+  return `计时中 · ${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function render() {
-  if (!root) return;
+function render(root, state) {
   const chip = root.querySelector("#game-chip");
-  if (chip) {
-    chip.textContent = snap.online ? "计时服务在线" : "计时服务未启动";
-    chip.dataset.status = snap.online ? "on" : "off";
+  chip.textContent = state ? "计时服务在线" : "正在重连计时服务";
+  chip.dataset.status = state ? "on" : "off";
+  root.querySelector("#game-summary").innerHTML = state ? heroView(state) : offlineView();
+
+  const games = state ? Object.values(state.games) : FALLBACK_GAMES;
+  const list = root.querySelector("#game-list");
+  if (list.children.length !== games.length || games.some((game, index) => list.children[index].dataset.game !== game.id)) {
+    list.innerHTML = games.map((game) => `<li class="game-item" data-game="${esc(game.id)}">
+        <div class="game-item-main">
+          <span class="game-dot"></span>
+          <span class="game-name"></span>
+          <span class="game-sub"></span>
+        </div>
+        <button type="button" class="game-play">开始游玩 →</button>
+      </li>`).join("");
   }
-  const body = root.querySelector("#game-body");
-  if (body) body.innerHTML = bodyView();
+  games.forEach((game, index) => {
+    const row = list.children[index];
+    row.querySelector(".game-dot").classList.toggle("on", !!game.running);
+    row.querySelector(".game-name").textContent = game.label;
+    row.querySelector(".game-sub").textContent = gameStatus(game);
+  });
 }
 
-async function pull() {
-  try {
-    const ctrl = new AbortController();
-    const to = setTimeout(() => ctrl.abort(), 1800);
-    const res = await fetch(`${TIMER_URL}api/state`, { cache: "no-store", signal: ctrl.signal });
-    clearTimeout(to);
-    if (!res.ok) throw new Error("bad status");
-    snap = { online: true, state: await res.json(), checkedAt: Date.now() };
-  } catch (e) {
-    snap = { online: false, state: null, checkedAt: Date.now() };
+function watchTimer(onState) {
+  let stream, request, pollId, retryId;
+
+  async function poll() {
+    if (request) return;
+    const controller = new AbortController();
+    request = controller;
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    let state = null;
+    try {
+      const response = await fetch(`${TIMER_URL}api/state`, { cache: "no-store", signal: controller.signal });
+      if (response.ok) state = await response.json();
+    } catch {
+      // 连接恢复后，下一次自动检查会更新页面。
+    } finally {
+      clearTimeout(timeout);
+      if (request === controller) {
+        request = undefined;
+        onState(state);
+      }
+    }
   }
-  if (alive) render();
+
+  function startPolling() {
+    if (pollId !== undefined) return;
+    poll();
+    pollId = setInterval(poll, 2000);
+  }
+
+  function stopPolling() {
+    clearInterval(pollId);
+    pollId = undefined;
+    const pending = request;
+    request = undefined;
+    pending?.abort();
+  }
+
+  function connect() {
+    stream = new EventSource(`${TIMER_URL}api/state/stream`);
+    stream.addEventListener("state", (event) => {
+      const state = JSON.parse(event.data);
+      stopPolling();
+      onState(state);
+    });
+    stream.addEventListener("error", () => {
+      startPolling();
+      if (stream.readyState === EventSource.CLOSED) {
+        retryId = setTimeout(connect, 5000);
+      }
+    });
+  }
+
+  startPolling();
+  if (typeof EventSource === "function") connect();
+  return () => {
+    stream?.close();
+    clearTimeout(retryId);
+    stopPolling();
+  };
 }
 
 function openTimer() {
@@ -136,31 +171,20 @@ function openTimer() {
 export default {
   id: "game",
   title: "游戏",
-  mount(el, context) {
-    root = el;
-    alive = true;
+  mount(root, context) {
     root.innerHTML = template();
 
     root.querySelector("#game-back").addEventListener("click", context.nav.back);
     root.querySelector("#game-home").addEventListener("click", context.nav.home);
     root.querySelector("#game-open").addEventListener("click", openTimer);
 
-    root.querySelector("#game-body").addEventListener("click", (e) => {
-      if (e.target.closest("[data-play]")) {
-        openTimer();
-        return;
-      }
-      if (e.target.closest("#game-recheck")) pull();
+    root.querySelector("#game-list").addEventListener("click", (e) => {
+      if (e.target.closest(".game-play")) openTimer();
     });
-
-    render();
-    pull();
-    timerId = setInterval(pull, 5000);
+    stopWatching = watchTimer((state) => render(root, state));
   },
   unmount() {
-    alive = false;
-    if (timerId) clearInterval(timerId);
-    timerId = null;
-    root = null;
+    stopWatching?.();
+    stopWatching = undefined;
   },
 };
