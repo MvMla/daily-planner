@@ -47,7 +47,14 @@ export function createSync({ getDoc, replaceDoc }) {
   }
 
   const writeMeta = () => localStorage.setItem(META_KEY, JSON.stringify(meta));
-  const emit = () => listeners.forEach((fn) => fn());
+  const emit = () =>
+    listeners.forEach((fn) => {
+      try {
+        fn();
+      } catch (e) {
+        console.error("[sync] listener failed", e);
+      }
+    });
   const setStatus = (s) => {
     if (status !== s) {
       status = s;

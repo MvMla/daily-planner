@@ -1,6 +1,6 @@
 // modules/account/index.js —— 账号与同步页：只负责本页渲染与事件
 
-let ctx, root, msg = "", busy = false;
+let ctx, root, off = null, msg = "", busy = false;
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -52,6 +52,7 @@ function loggedView(s) {
 }
 
 function render() {
+  if (!root) return;
   const s = ctx.sync.state();
   let body = "";
   if (!s.configured) {
@@ -165,6 +166,12 @@ export default {
     root = el;
     msg = "";
     render();
-    ctx.sync.subscribe(render);
+    if (off) off();
+    off = ctx.sync.subscribe(render);
+  },
+  unmount() {
+    if (off) off();
+    off = null;
+    root = null;
   },
 };

@@ -1,6 +1,6 @@
 // modules/today/index.js —— 今日模块：只负责本页的渲染与事件
 
-let ctx, root;
+let ctx, root, offs = [];
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -33,6 +33,7 @@ function render() {
   const today = ctx.todayKey();
   const items = ctx.doc.tasks.filter((t) => t.status !== "done" || t.doneOn === today);
   const list = root.querySelector("#today-list");
+  if (!list) return;
 
   if (!items.length) {
     list.innerHTML = `<li class="empty">还没有事，写下今天第一件。</li>`;
@@ -92,8 +93,13 @@ export default {
       });
     });
 
-    ctx.on(render);
-    if (ctx.sync) ctx.sync.subscribe(render);
+    offs.forEach((fn) => fn());
+    offs = [ctx.on(render)];
+    if (ctx.sync) offs.push(ctx.sync.subscribe(render));
     render();
+  },
+  unmount() {
+    offs.forEach((fn) => fn());
+    offs = [];
   },
 };

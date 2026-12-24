@@ -8,6 +8,15 @@ import account from "../modules/account/index.js";
 const doc = load();
 const listeners = new Set();
 
+const notify = () =>
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error("[ctx] listener failed", e);
+    }
+  });
+
 // ctx 是模块访问外界的唯一通道：doc 只读，写入必须走 commit
 const ctx = {
   doc,
@@ -15,7 +24,7 @@ const ctx = {
   commit(mutator) {
     mutator(doc);
     save(doc);
-    listeners.forEach((fn) => fn());
+    notify();
     sync.localChanged();
   },
   on(fn) {
@@ -30,7 +39,7 @@ const sync = createSync({
     Object.keys(doc).forEach((k) => delete doc[k]);
     Object.assign(doc, next || { schemaVersion: 2, tasks: [], dailyLogs: {}, stages: [] });
     save(doc);
-    listeners.forEach((fn) => fn());
+    notify();
   },
 });
 ctx.sync = sync;
@@ -38,11 +47,20 @@ ctx.sync = sync;
 // W2 起在这里追加 inbox、week 等模块
 const modules = { today, account };
 
+let current = null;
 function route() {
+  if (current && typeof current.unmount === "function") {
+    try {
+      current.unmount();
+    } catch (e) {
+      console.error("[route] unmount failed", e);
+    }
+  }
   const id = (location.hash.replace("#", "") || "today").split("/")[0];
   const view = document.querySelector("#view");
   view.innerHTML = "";
-  (modules[id] || modules.today).mount(view, ctx);
+  current = modules[id] || modules.today;
+  current.mount(view, ctx);
 }
 
 window.addEventListener("hashchange", route);
