@@ -1,7 +1,7 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=3";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=4";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
@@ -154,7 +154,10 @@ export function createSync({ getDoc, replaceDoc }) {
       writeMeta();
       setStatus("idle");
     } catch (e) {
-      lastError = String((e && e.message) || e);
+      const raw = String((e && e.message) || e);
+      lastError = /Network request failed|Failed to fetch|Load failed/i.test(raw)
+        ? "网络请求失败：当前网络可能连不上云端，换个网络或稍后重试"
+        : raw;
       setStatus(navigator.onLine ? "error" : "offline");
     }
   }
@@ -294,6 +297,10 @@ export function createSync({ getDoc, replaceDoc }) {
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && session) pull();
     });
+    // 失败后自动再试，不用一直手点；每 20 秒一次，页面不在前台时不跑
+    setInterval(() => {
+      if (session && !document.hidden && (status === "error" || status === "offline")) pull();
+    }, 20000);
   }
 
   return {
