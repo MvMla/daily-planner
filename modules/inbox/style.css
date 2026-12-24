@@ -9,3 +9,11 @@
   display: block;
   color: var(--muted);
 }
+
+#pending-plans {
+  margin-top: 12px;
+}
+
+#pending-plans .task-list {
+  margin-top: 8px;
+}

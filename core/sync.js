@@ -1,6 +1,6 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=15";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=16";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);

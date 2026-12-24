@@ -1,18 +1,45 @@
-import { qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=15";
+import { EXTRA_MODULES, isMemo, qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=16";
+
+const REWARDS = {
+  work: { points: 1 },
+  study: { points: 2, weekLimit: 8 },
+  fitness: { points: 2, weekLimit: 8 },
+  extra: { points: 1, weekLimit: 6, dayLimit: 2 },
+  memo: { points: 0.5 },
+};
+
+function rewardKind(task) {
+  if (isMemo(task)) return "memo";
+  if (task.extra) return EXTRA_MODULES.includes(task.module) ? "extra" : undefined;
+  const module = task.module || "work";
+  if (module === "work") return "work";
+  return (module === "study" || module === "fitness") && qualifiesForQuota(task) ? module : undefined;
+}
+
+function remaining(rule, weekly, daily) {
+  return Math.max(0, Math.min(rule.points, (rule.weekLimit ?? Infinity) - weekly, (rule.dayLimit ?? Infinity) - daily));
+}
+
+export function completionReward(task, ledger) {
+  const kind = rewardKind(task);
+  if (!kind) return 0;
+  return remaining(REWARDS[kind], ledger[kind], kind === "extra" ? ledger.extraToday : 0);
+}
 
 export function weeklyLedger(doc, date, { gamePoints = 0, overtimeUsed = 0 } = {}) {
-  let study = 0;
-  let fitness = 0;
-  const extraDays = {};
-  for (const task of weeklyCompletions(doc, date)) {
-    if (task.extra) {
-      if (["work", "study", "fitness"].includes(task.module)) {
-        extraDays[task.doneOn] = (extraDays[task.doneOn] || 0) + 1;
-      }
-    } else if (qualifiesForQuota(task)) {
-      if (task.module === "study") study += 1;
-      if (task.module === "fitness") fitness += 1;
-    }
+  const scores = { work: 0, study: 0, fitness: 0, extra: 0, memo: 0 };
+  const extraDays = new Map();
+  const earned = new Map();
+  const tasks = weeklyCompletions(doc, date).sort((a, b) =>
+    a.doneOn.localeCompare(b.doneOn) || (a.doneAt || "").localeCompare(b.doneAt || ""));
+  for (const task of tasks) {
+    const kind = rewardKind(task);
+    if (!kind) continue;
+    const usedToday = extraDays.get(task.doneOn) || 0;
+    const points = remaining(REWARDS[kind], scores[kind], kind === "extra" ? usedToday : 0);
+    scores[kind] += points;
+    earned.set(task.id, points);
+    if (kind === "extra") extraDays.set(task.doneOn, usedToday + points);
   }
   const week = weekOf(date);
   const logs = Object.entries(doc.dailyLogs || {})
@@ -25,12 +52,10 @@ export function weeklyLedger(doc, date, { gamePoints = 0, overtimeUsed = 0 } = {
     const triggered = guard?.penalizedCount > 0 || guard?.incidents?.some((incident) => incident.status === "penalized");
     return sum + (triggered ? 2 : 0);
   }, 0);
-  const studyPoints = Math.min(study, 4) * 2;
-  const fitnessPoints = Math.min(fitness, 4) * 2;
-  const extra = Math.min(6, Object.values(extraDays).reduce((points, n) => points + Math.min(n, 2), 0));
-  const total = Math.min(60, Math.min(30, Math.max(0, gamePoints)) + studyPoints + fitnessPoints + extra);
+  const taskTotal = Object.values(scores).reduce((sum, points) => sum + points, 0);
+  const total = Math.min(60, Math.min(30, Math.max(0, gamePoints)) + taskTotal);
   return {
-    study: studyPoints, fitness: fitnessPoints, extra, total, penalty,
+    ...scores, taskTotal, earned, extraToday: extraDays.get(date) || 0, total, penalty,
     available: Math.max(0, total - Math.max(0, overtimeUsed) - Math.max(0, penalty)),
     interrupts: {
       count: events.length,

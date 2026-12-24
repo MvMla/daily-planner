@@ -1,10 +1,19 @@
-import { TASK_MODULES } from "./rules.js?v=15";
+import { TASK_MODULES } from "./rules.js?v=16";
+
+function taskId() {
+  const suffix = crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+  return "t-" + Date.now().toString(36) + "-" + suffix;
+}
+
+export function createMemo(title) {
+  return { id: taskId(), kind: "memo", title: title.trim(), status: "inbox" };
+}
 
 export function createTask({ title, module = "work", estMinutes, minVersion = "", dueDate = "", extra = false }) {
   const kind = TASK_MODULES[module];
-  const suffix = crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
   return {
-    id: "t-" + Date.now().toString(36) + "-" + suffix,
+    id: taskId(),
+    kind: "task",
     title: title.trim(),
     layer: extra ? "commit" : kind.layer,
     module,

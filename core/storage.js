@@ -15,6 +15,19 @@ function load() {
   return normalize(raw ? JSON.parse(raw) : null);
 }
 
+function normalizeMemos(tasks, logs) {
+  const scheduled = new Set(Object.values(logs).flatMap((log) => log?.mit || []));
+  return tasks.map((task) => {
+    // The old memo form saved text as an unclassified 30-minute work task.
+    if (task.status === "inbox" && !task.kind && !task.extra && !task.scheduledOn && !task.doneOn &&
+      !scheduled.has(task.id) && !task.stageId && !task.dueDate && !task.minVersion &&
+      task.module === "work" && Number(task.estMinutes) === 30 && (!task.energy || task.energy === "mid")) {
+      return { ...task, kind: "memo" };
+    }
+    return task;
+  });
+}
+
 function normalize(doc) {
   if (!doc) return structuredClone(EMPTY);
   if (doc.schemaVersion !== 1 && doc.schemaVersion !== 2) {
@@ -27,6 +40,7 @@ function normalize(doc) {
     const value = migrated[name];
     if (!value || typeof value !== "object" || Array.isArray(value)) migrated[name] = {};
   }
+  migrated.tasks = normalizeMemos(migrated.tasks, migrated.dailyLogs);
   if (doc.schemaVersion === 1) {
     migrated.gameSessions ??= [];
     migrated.timeTickets ??= [];

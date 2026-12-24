@@ -1,6 +1,6 @@
-import { weeklyLedger } from "../../core/ledger.js?v=15";
-import { weekOf } from "../../core/rules.js?v=15";
-import { watchTimer } from "../../core/timer-client.js?v=15";
+import { weeklyLedger } from "../../core/ledger.js?v=16";
+import { weekOf } from "../../core/rules.js?v=16";
+import { watchTimer } from "../../core/timer-client.js?v=16";
 
 let dispose;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -54,10 +54,12 @@ export default {
       const week = weekOf(date);
       const points = weeklyLedger(ctx.doc, date);
       weekNode.textContent = `${week.start} 至 ${week.end}`;
-      taskNode.innerHTML = `<div><dt>学习</dt><dd>+${points.study} 分</dd></div>
+      taskNode.innerHTML = `<div><dt>工作</dt><dd>+${points.work} 分</dd></div>
+        <div><dt>备忘录</dt><dd>+${points.memo} 分</dd></div>
+        <div><dt>学习</dt><dd>+${points.study} 分</dd></div>
         <div><dt>健身</dt><dd>+${points.fitness} 分</dd></div>
         <div><dt>加做</dt><dd>+${points.extra} 分</dd></div>
-        <div><dt>本周任务累计</dt><dd>${points.study + points.fitness + points.extra} 分</dd></div>`;
+        <div><dt>本周任务累计</dt><dd>${points.taskTotal} 分</dd></div>`;
     }
 
     const stopTimer = watchTimer((state) => {

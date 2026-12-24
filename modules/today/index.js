@@ -1,9 +1,10 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
-  isCandidate, plannedTasks, taskLayer, TASK_MODULES,
-} from "../../core/rules.js?v=15";
-import { createTask } from "../../core/tasks.js?v=15";
-import { bindTaskSorting } from "./sort.js?v=15";
+  isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES,
+} from "../../core/rules.js?v=16";
+import { createTask } from "../../core/tasks.js?v=16";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=16";
+import { bindTaskSorting } from "./sort.js?v=16";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -81,7 +82,7 @@ function template() {
       <p id="mit-buffer" class="today-hint"></p>
       <p id="mit-sort-hint" class="today-hint" hidden>拖动手柄排序，或选中手柄后按 ↑ / ↓。</p>
       <form id="pick-form" class="today-pick" hidden>
-        <label><span class="today-hint">从备忘录选择</span><select name="id" aria-label="从备忘录选任务"></select></label>
+        <label><span class="today-hint">从待安排任务选择</span><select name="id" aria-label="从待安排任务选择"></select></label>
         <button type="submit" class="today-button">加入今日</button>
       </form>
       <div class="today-actions">
@@ -92,9 +93,16 @@ function template() {
         <summary>＋ 新任务</summary>
         <form id="add-form" class="today-form">
           ${taskFields(Object.keys(TASK_MODULES))}
+          <p class="today-reward-preview" data-reward-preview></p>
           <button type="submit" class="today-button today-primary" id="add-submit">加入今日</button>
         </form>
       </details>
+    </section>
+
+    <section class="today-card" aria-labelledby="memo-title">
+      <div class="today-section-head"><h2 id="memo-title">备忘录任务</h2>
+        <a class="today-sync" href="#inbox">记一条备忘</a></div>
+      <ul id="memo-list" class="task-list today-tasks"></ul>
     </section>
 
     <section class="today-card" aria-labelledby="extra-title">
@@ -103,6 +111,7 @@ function template() {
       <p id="extra-hint" class="today-hint"></p>
       <form id="extra-form" class="today-form" hidden>
         ${taskFields(EXTRA_MODULES, true)}
+        <p class="today-reward-preview" data-reward-preview></p>
         <button type="submit" class="today-button today-primary">保存加做</button>
       </form>
       <ul id="extra-list" class="task-list today-tasks"></ul>
@@ -164,8 +173,15 @@ function deferTask(task, log) {
   task.scheduledOn = null;
 }
 
-function taskRow(task, date, position, { editable = false, sortable = false } = {}) {
+function rewardLabel(task, date, ledger) {
   const done = completedToday(task, date);
+  const points = done ? ledger.earned.get(task.id) : completionReward(task, ledger);
+  return points ? `${done ? "已得" : "完成"} +${points} 分` : "";
+}
+
+function taskRow(task, date, position, ledger, { editable = false, sortable = false } = {}) {
+  const done = completedToday(task, date);
+  const reward = rewardLabel(task, date, ledger);
   const deadline = task.dueDate ? ` · 截止 ${esc(task.dueDate)}` : "";
   return `<li data-id="${esc(task.id)}" class="${done ? "done" : ""}">
     ${sortable ? `<button type="button" class="today-sort" data-sort-task="${esc(task.id)}"
@@ -179,11 +195,20 @@ function taskRow(task, date, position, { editable = false, sortable = false } = 
         ${task.minVersion && !done ? `<small>最小版本：${esc(task.minVersion)}</small>` : ""}
       </span>
     </label>
+    ${reward ? `<strong class="today-task-reward">${reward}</strong>` : ""}
     ${!task.extra && (!done || editable) ? `<div class="today-task-actions">
       ${!done && task.minVersion ? `<button type="button" class="today-button" data-action="minimum" title="${esc(task.minVersion)}">完成最小版</button>` : ""}
       ${!done ? '<button type="button" class="today-button" data-action="defer">顺延</button>' : ""}
       ${editable ? `<button type="button" class="today-button today-delete" data-action="delete" aria-label="删除 ${esc(task.title)}">删除</button>` : ""}
     </div>` : ""}
+  </li>`;
+}
+
+function memoRow(task, date, ledger) {
+  const done = completedToday(task, date);
+  return `<li data-id="${esc(task.id)}" class="${done ? "done" : ""}">
+    <label><input type="checkbox" ${done ? "checked" : ""}><span>${esc(task.title)}</span></label>
+    <strong class="today-task-reward">${rewardLabel(task, date, ledger)}</strong>
   </li>`;
 }
 
@@ -288,7 +313,7 @@ export default {
         updateResult(doc, date);
       });
       findTaskRow(task.id)?.querySelector('[data-action="delete"]')?.focus({ preventScroll: true });
-      announce(restoreToToday || task.status === "done" ? "已恢复任务。" : "已恢复到备忘录。");
+      announce(restoreToToday || task.status === "done" ? "已恢复任务。" : "已恢复到待安排任务。");
     });
 
     function announce(text) {
@@ -338,6 +363,7 @@ export default {
       const limit = capacity(log);
       const open = !log?.mitLocked && tasks.length < limit;
       const result = dailyResult(ctx.doc, date);
+      const ledger = weeklyLedger(ctx.doc, date);
 
       if (!baseline.dataset.draft) {
         baseline.elements.sleepHours.value = log?.sleepHours ?? "";
@@ -352,7 +378,7 @@ export default {
       const editable = !log?.mitLocked;
       const sortable = editable && tasks.length > 1;
       const slots = Array.from({ length: limit }, (_, i) => tasks[i]
-        ? taskRow(tasks[i], date, i + 1, { editable, sortable })
+        ? taskRow(tasks[i], date, i + 1, ledger, { editable, sortable })
         : `<li class="empty">第 ${i + 1} 个名额尚未安排</li>`);
       sorting.cancel();
       mitList.innerHTML = slots.join("");
@@ -372,8 +398,8 @@ export default {
         `<option value="${esc(task.id)}">${esc(task.title)} · ${esc(TASK_MODULES[task.module]?.label || "工作")}</option>`).join("");
       if (candidates.some((task) => task.id === selected)) picking.elements.id.value = selected;
       el("mit-lock").disabled = !tasks.length || Boolean(log?.mitLocked);
-      el("mit-lock-note").textContent = log?.mitLocked ? "今日已锁定，新任务进入备忘录。" : "选好后锁定今日安排。";
-      el("add-submit").textContent = open ? "加入今日" : "保存到备忘录";
+      el("mit-lock-note").textContent = log?.mitLocked ? "今日已锁定，新积分任务保存到待安排。" : "选好后锁定今日安排。";
+      el("add-submit").textContent = open ? "加入今日" : "保存到待安排";
 
       const remaining = tasks.filter((task) => !completedToday(task, date));
       const requireChoice = tasks.length === 3 && remaining.length > 0;
@@ -390,11 +416,17 @@ export default {
       eventList.innerHTML = (log?.interrupts || []).map((event) => `<li>${esc(event.title)} · ${Number(event.minutes)} 分钟
         ${event.displacedTaskTitle ? `<small>${event.action === "reduce" ? "今日改为两件" : "顺延"} · ${esc(event.displacedTaskTitle)}</small>` : ""}</li>`).join("");
 
+      const memos = ctx.doc.tasks.filter((task) => showMemoToday(task, date));
+      el("memo-list").innerHTML = memos.map((task) => memoRow(task, date, ledger)).join("") ||
+        '<li class="empty">今天还没有备忘录任务。</li>';
+
       const extraAllowed = canAddExtra(ctx.doc, date);
       el("extra-open").disabled = !extraAllowed;
       if (!extraAllowed && !extras.hidden) showPanel(extras, el("extra-open"), false);
       const extraTasks = ctx.doc.tasks.filter((task) => task.extra && (task.scheduledOn === date || task.doneOn === date));
-      el("extra-list").innerHTML = extraTasks.map((task) => taskRow(task, date)).join("");
+      el("extra-list").innerHTML = extraTasks.map((task) => taskRow(task, date, undefined, ledger)).join("");
+      renderRewardPreview(capture, ledger);
+      renderRewardPreview(extras, ledger);
       el("extra-hint").textContent = extraAllowed ? "可以添加工作、学习或健身的加做任务。"
         : tasks.length ? `还有 ${remaining.length} 个积分任务未完成。` : "先安排并完成每日积分任务。";
 
@@ -427,8 +459,22 @@ export default {
       announce("今日状态已保存。");
     });
 
+    function renderRewardPreview(form, ledger = weeklyLedger(ctx.doc, ctx.todayKey())) {
+      const extra = form === extras;
+      const module = form.elements.module.value;
+      const estMinutes = Number(form.elements.estMinutes.value);
+      const points = completionReward({ module, estMinutes, extra }, ledger);
+      const minimum = TASK_MODULES[module].qualifyingMinutes;
+      let reward = "按任务配额记录。";
+      if (points) reward = `完成可得 +${points} 分`;
+      else if (!extra && minimum && estMinutes < minimum) reward = `预计时长达到 ${minimum} 分钟后可获得积分。`;
+      else if (extra || minimum) reward = "当前积分奖励已达上限。";
+      form.querySelector("[data-reward-preview]").textContent = reward;
+    }
+
     for (const form of [capture, extras]) {
       const isExtra = form === extras;
+      form.elements.estMinutes.addEventListener("input", () => renderRewardPreview(form));
       form.elements.module.addEventListener("change", () => {
         const module = form.elements.module.value;
         form.elements.estMinutes.value = isExtra && module === "fitness" ? 30 : TASK_MODULES[module].minutes;
@@ -436,6 +482,7 @@ export default {
           form.elements.dueDate.disabled = TASK_MODULES[module].layer !== "commit";
           if (form.elements.dueDate.disabled) form.elements.dueDate.value = "";
         }
+        renderRewardPreview(form);
       });
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -457,7 +504,7 @@ export default {
         form.reset();
         form.elements.module.dispatchEvent(new Event("change"));
         if (isExtra) showPanel(extras, el("extra-open"), false);
-        announce(isExtra ? "加做任务已保存。" : task.status === "today" ? "已加入今日。" : "已保存到备忘录。");
+        announce(isExtra ? "加做任务已保存。" : task.status === "today" ? "已加入今日。" : "已保存到待安排任务。");
       });
     }
 
@@ -482,22 +529,31 @@ export default {
       const date = ctx.todayKey();
       const task = ctx.doc.tasks.find((item) => item.id === id);
       if (!task || shownDate !== date) { render(); return; }
+      const before = weeklyLedger(ctx.doc, date).taskTotal;
       ctx.commit((doc) => {
         if (action === "defer") {
           deferTask(task, getLog(doc, date));
         } else {
           const done = action === "minimum" || checked;
-          task.status = done ? "done" : "today";
+          task.status = done ? "done" : isMemo(task) ? "inbox" : "today";
           task.doneOn = done ? date : null;
+          if (done) task.doneAt = new Date().toISOString();
+          else delete task.doneAt;
           if (action === "minimum") task.doneAs = "minimum";
           else delete task.doneAs;
         }
         updateResult(doc, date);
       });
-      if (action === "defer") announce("已顺延，可从备忘录重新安排。");
+      if (action === "defer") {
+        announce("已顺延，可从待安排任务重新选择。");
+      } else {
+        const difference = weeklyLedger(ctx.doc, date).taskTotal - before;
+        if (difference > 0) announce(`任务完成 · +${difference} 分`);
+        else if (difference < 0) announce(`已撤销完成 · −${-difference} 分`);
+      }
     }
 
-    for (const id of ["mit-list", "extra-list"]) {
+    for (const id of ["mit-list", "extra-list", "memo-list"]) {
       el(id).addEventListener("change", (event) => {
         if (!event.target.matches('input[type="checkbox"]')) return;
         const task = event.target.closest("[data-id]")?.dataset.id;

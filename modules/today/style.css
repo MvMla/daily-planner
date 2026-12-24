@@ -505,3 +505,21 @@
     justify-content: flex-end;
   }
 }
+.today-task-reward,
+.today-reward-preview {
+  color: #236442;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.today-task-reward {
+  flex: none;
+  padding: 0 7px;
+  max-width: 60px;
+  text-align: right;
+  line-height: 1.3;
+}
+
+.today-reward-preview {
+  margin: 0;
+}

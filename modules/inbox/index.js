@@ -1,5 +1,5 @@
-import { createTask } from "../../core/tasks.js?v=15";
-import { TASK_MODULES } from "../../core/rules.js?v=15";
+import { createMemo } from "../../core/tasks.js?v=16";
+import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=16";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,7 +18,11 @@ export default {
         <button type="submit">保存</button>
       </form>
       <ul id="inbox-list" class="task-list"></ul>
-      <p class="today-hint">可以在本日任务里从备忘录挑选要做的事项。</p>
+      <p class="today-hint">保存后会自动出现在本日任务的备忘录区域，完成一条得 +0.5 分。</p>
+      <details id="pending-plans" class="today-capture" hidden>
+        <summary>待安排的积分任务</summary>
+        <ul id="pending-plan-list" class="task-list"></ul>
+      </details>
       <div class="undo-toast" role="status" hidden>
         <span></span><button type="button">撤销</button>
       </div>
@@ -26,34 +30,46 @@ export default {
     const form = root.querySelector("#inbox-add");
     const list = root.querySelector("#inbox-list");
     const toast = root.querySelector(".undo-toast");
+    const pending = root.querySelector("#pending-plans");
+    const pendingList = root.querySelector("#pending-plan-list");
     let removed, undoTimer;
-    const visible = (task) => !task.extra &&
-      (task.status === "inbox" || task.status === "planned" ||
-        (task.status === "today" && (!task.scheduledOn || task.scheduledOn < ctx.todayKey()) &&
-          !(ctx.doc.dailyLogs?.[ctx.todayKey()]?.mit || []).includes(task.id)));
+    const isPendingPlan = (task, date) => isCandidate(task, date) &&
+      !(ctx.doc.dailyLogs?.[date]?.mit || []).includes(task.id);
+    const canDelete = (task, date) => isMemo(task) ? task.status === "inbox" : isPendingPlan(task, date);
+
+    function row(task, date) {
+      const memo = isMemo(task);
+      const done = completedToday(task, date);
+      return `<li class="${done ? "done" : ""}">
+        <div class="inbox-task"><span>${esc(task.title)}</span>
+          ${memo ? (done ? "<small>已完成 · +0.5 分</small>" : "")
+            : `<small>${esc(TASK_MODULES[task.module]?.label || "工作")} · ${Number(task.estMinutes) || 30} 分钟</small>`}
+        </div>
+        ${canDelete(task, date) ? `<button type="button" class="task-del" data-delete="${esc(task.id)}" aria-label="删除 ${esc(task.title)}">×</button>` : ""}
+      </li>`;
+    }
 
     function render() {
-      const tasks = ctx.doc.tasks.filter(visible);
-      list.innerHTML = tasks.map((task) => `<li>
-        <div class="inbox-task"><span>${esc(task.title)}</span>
-          <small>${esc(TASK_MODULES[task.module]?.label || "工作")} · ${Number(task.estMinutes) || 30} 分钟</small>
-        </div>
-        <button type="button" class="task-del" data-delete="${esc(task.id)}" aria-label="删除 ${esc(task.title)}">×</button>
-      </li>`).join("") || '<li class="empty">备忘录还是空的。</li>';
+      const date = ctx.todayKey();
+      const memos = ctx.doc.tasks.filter((task) => showMemoToday(task, date));
+      const plans = ctx.doc.tasks.filter((task) => isPendingPlan(task, date));
+      list.innerHTML = memos.map((task) => row(task, date)).join("") || '<li class="empty">备忘录还是空的。</li>';
+      pending.hidden = plans.length === 0;
+      pendingList.innerHTML = plans.map((task) => row(task, date)).join("");
     }
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const title = form.elements.namedItem("title");
       if (!title.value.trim()) return;
-      ctx.commit((doc) => doc.tasks.push(createTask({ title: title.value })));
+      ctx.commit((doc) => doc.tasks.push(createMemo(title.value)));
       form.reset();
       title.focus();
     });
-    list.addEventListener("click", (event) => {
+    root.querySelector(".inbox").addEventListener("click", (event) => {
       const button = event.target.closest("[data-delete]");
       if (!button) return;
-      const index = ctx.doc.tasks.findIndex((task) => task.id === button.dataset.delete && visible(task));
+      const index = ctx.doc.tasks.findIndex((task) => task.id === button.dataset.delete && canDelete(task, ctx.todayKey()));
       if (index < 0) return;
       ctx.commit((doc) => {
         const [task] = doc.tasks.splice(index, 1);

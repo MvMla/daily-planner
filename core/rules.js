@@ -35,12 +35,20 @@ export function taskLayer(task) {
   return task.layer || (Object.hasOwn(TASK_MODULES, task.module) ? TASK_MODULES[task.module].layer : "commit");
 }
 
+export function isMemo(task) {
+  return task.kind === "memo";
+}
+
+export function showMemoToday(task, date) {
+  return isMemo(task) && (task.status === "inbox" || completedToday(task, date));
+}
+
 export function plannedTasks(doc, date) {
   const byId = new Map((doc.tasks || []).map((task) => [task.id, task]));
   return [...new Set(doc.dailyLogs?.[date]?.mit || [])]
     .slice(0, MIT_MAX)
     .map((id) => byId.get(id))
-    .filter((task) => task && !task.extra && task.status !== "dropped");
+    .filter((task) => task && !isMemo(task) && !task.extra && task.status !== "dropped");
 }
 
 export function capacity(log) {
@@ -48,7 +56,7 @@ export function capacity(log) {
 }
 
 export function isCandidate(task, date) {
-  return !task.extra && (
+  return !isMemo(task) && !task.extra && (
     task.status === "inbox" || task.status === "planned" ||
     (task.status === "today" && (!task.scheduledOn || task.scheduledOn < date))
   );
@@ -75,7 +83,7 @@ export function weeklyCompletions(doc, date) {
 }
 
 export function qualifiesForQuota(task) {
-  if (task.extra) return false;
+  if (isMemo(task) || task.extra) return false;
   const minimum = TASK_MODULES[task.module]?.qualifyingMinutes;
   return minimum ? task.doneAs !== "minimum" && Number(task.estMinutes) >= minimum : true;
 }
@@ -122,7 +130,7 @@ export function dailyResult(doc, date) {
     .filter((task) => taskLayer(task) === "commit")
     .map((task) => [task.id, task]));
   for (const task of doc.tasks || []) {
-    if (!task.extra && taskLayer(task) === "commit" && task.dueDate && task.dueDate <= date &&
+    if (!isMemo(task) && !task.extra && taskLayer(task) === "commit" && task.dueDate && task.dueDate <= date &&
       task.status !== "dropped" && (task.status !== "done" || completedToday(task, date))) {
       commitments.set(task.id, task);
     }
