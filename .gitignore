@@ -1,0 +1,7 @@
+# 本地备份与个人数据，不进版本库
+backups/
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+desktop.ini

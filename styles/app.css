@@ -1,0 +1,43 @@
+/* styles/app.css —— 全局变量与通用布局（模块私有样式放各自目录） */
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #2f4f7f;
+  --accent-soft: #eef2f8;
+  --done: #9aa3ad;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+#view {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 16px 64px;
+}
+
+button,
+input {
+  font-family: inherit;
+}
