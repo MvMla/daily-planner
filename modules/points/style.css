@@ -1,0 +1,54 @@
+.point-total {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.point-total div {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.point-total dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.point-total dd {
+  margin: 3px 0 0;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.point-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.point-days li {
+  padding: 4px 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.point-days li[aria-current="date"] {
+  background: var(--accent-soft);
+}
+
+.point-days small,
+.point-days strong {
+  display: block;
+}
+
+.point-days small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

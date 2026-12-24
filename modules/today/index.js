@@ -1,9 +1,8 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
-  isCandidate, plannedTasks, taskLayer, TASK_MODULES, weeklyProgress,
-} from "../../core/rules.js?v=13";
-import { weeklyLedger } from "../../core/ledger.js?v=13";
-import { createTask } from "../../core/tasks.js?v=13";
+  isCandidate, plannedTasks, taskLayer, TASK_MODULES,
+} from "../../core/rules.js?v=14";
+import { createTask } from "../../core/tasks.js?v=14";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -32,11 +31,9 @@ function taskFields(modules, extra = false) {
 function template() {
   return `<section class="today">
     <header class="today-head">
-      <div><h1 class="today-title">今日</h1><time class="today-date" id="today-date"></time></div>
+      <div><h1 class="today-title">本日任务</h1><time class="today-date" id="today-date"></time></div>
       <nav class="today-meta" aria-label="今日页导航">
         <button type="button" class="today-button today-button-quiet" id="interrupt-open" aria-expanded="false" aria-controls="interrupt-form">＋突发</button>
-        <a class="today-sync" href="#inbox">收集</a>
-        <a class="today-sync" href="#game">游戏</a>
         <a id="sync-chip" class="today-sync" href="#account"></a>
       </nav>
     </header>
@@ -82,7 +79,7 @@ function template() {
       </details>
       <p id="mit-buffer" class="today-hint"></p>
       <form id="pick-form" class="today-pick" hidden>
-        <label><span class="today-hint">从收集选择</span><select name="id" aria-label="从收集选任务"></select></label>
+        <label><span class="today-hint">从备忘录选择</span><select name="id" aria-label="从备忘录选任务"></select></label>
         <button type="submit" class="today-button">加入今日</button>
       </form>
       <div class="today-actions">
@@ -107,13 +104,6 @@ function template() {
         <button type="submit" class="today-button today-primary">保存加做</button>
       </form>
       <ul id="extra-list" class="task-list today-tasks"></ul>
-    </section>
-
-    <section class="today-card" aria-labelledby="quota-title">
-      <h2 id="quota-title">本周配额</h2>
-      <ul id="quota-list" class="today-quotas"></ul>
-      <p id="bonus-summary" class="today-hint"></p>
-      <p id="interrupt-summary" class="today-hint" hidden></p>
     </section>
 
     <section class="today-card" aria-labelledby="review-title">
@@ -189,7 +179,7 @@ function taskRow(task, date, position) {
 
 export default {
   id: "today",
-  title: "今日",
+  title: "本日任务",
   mount(root, ctx) {
     root.innerHTML = template();
     const el = (id) => root.querySelector("#" + id);
@@ -249,7 +239,6 @@ export default {
       const limit = capacity(log);
       const open = !log?.mitLocked && tasks.length < limit;
       const result = dailyResult(ctx.doc, date);
-      const ledger = weeklyLedger(ctx.doc, date);
 
       if (!baseline.dataset.draft) {
         baseline.elements.sleepHours.value = log?.sleepHours ?? "";
@@ -280,8 +269,8 @@ export default {
         `<option value="${esc(task.id)}">${esc(task.title)} · ${esc(TASK_MODULES[task.module]?.label || "工作")}</option>`).join("");
       if (candidates.some((task) => task.id === selected)) picking.elements.id.value = selected;
       el("mit-lock").disabled = !tasks.length || Boolean(log?.mitLocked);
-      el("mit-lock-note").textContent = log?.mitLocked ? "今日已锁定，新任务进入收集。" : "选好后锁定今日安排。";
-      el("add-submit").textContent = open ? "加入今日" : "放入收集";
+      el("mit-lock-note").textContent = log?.mitLocked ? "今日已锁定，新任务进入备忘录。" : "选好后锁定今日安排。";
+      el("add-submit").textContent = open ? "加入今日" : "保存到备忘录";
 
       const remaining = tasks.filter((task) => !completedToday(task, date));
       const requireChoice = tasks.length === 3 && remaining.length > 0;
@@ -305,15 +294,6 @@ export default {
       el("extra-list").innerHTML = extraTasks.map((task) => taskRow(task, date)).join("");
       el("extra-hint").textContent = extraAllowed ? "可以添加工作、学习或健身的加做任务。"
         : tasks.length ? `还有 ${remaining.length} 件大事未完成。` : "先安排并完成今天的大事。";
-
-      el("quota-list").innerHTML = weeklyProgress(ctx.doc, date).map((row) =>
-        `<li><span>${row.label}</span><strong>${row.done}${row.target === null ? " 件" : ` / ${row.target}`}</strong>
-          ${row.behind ? `<small>当前进度需 ${row.expected}</small>` : ""}</li>`).join("");
-      el("bonus-summary").textContent = `本周任务积分 · 学习 +${ledger.study} · 健身 +${ledger.fitness} · 加做 +${ledger.extra}`;
-      const eventSummary = el("interrupt-summary");
-      eventSummary.hidden = !ledger.interrupts.count;
-      eventSummary.textContent = `本周突发 ${ledger.interrupts.count} 次，共 ${ledger.interrupts.minutes} 分钟` +
-        (ledger.interrupts.displaced.length ? ` · 受影响：${ledger.interrupts.displaced.join("、")}` : "");
 
       const unlock = el("unlock-status");
       const reason = [];
@@ -374,7 +354,7 @@ export default {
         form.reset();
         form.elements.module.dispatchEvent(new Event("change"));
         if (isExtra) showPanel(extras, el("extra-open"), false);
-        announce(isExtra ? "加做任务已保存。" : task.status === "today" ? "已加入今日。" : "已放入收集。");
+        announce(isExtra ? "加做任务已保存。" : task.status === "today" ? "已加入今日。" : "已保存到备忘录。");
       });
     }
 
@@ -411,7 +391,7 @@ export default {
         }
         updateResult(doc, date);
       });
-      if (action === "defer") announce("已顺延，可从收集重新安排。");
+      if (action === "defer") announce("已顺延，可从备忘录重新安排。");
     }
 
     for (const id of ["mit-list", "extra-list"]) {

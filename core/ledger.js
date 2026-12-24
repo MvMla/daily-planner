@@ -1,4 +1,4 @@
-import { qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=13";
+import { qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=14";
 
 export function weeklyLedger(doc, date, { gamePoints = 0, overtimeUsed = 0 } = {}) {
   let study = 0;

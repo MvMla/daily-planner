@@ -1,24 +1,24 @@
-import { createTask } from "../../core/tasks.js?v=13";
-import { TASK_MODULES } from "../../core/rules.js?v=13";
+import { createTask } from "../../core/tasks.js?v=14";
+import { TASK_MODULES } from "../../core/rules.js?v=14";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export default {
   id: "inbox",
-  title: "收集",
+  title: "备忘录",
   mount(root, ctx) {
     root.innerHTML = `<section class="today inbox">
       <header class="today-head">
-        <h1 class="today-title">收集</h1>
-        <a class="today-sync" href="#today">今日</a>
+        <h1 class="today-title">备忘录</h1>
+        <a class="today-sync" href="#today">本日任务</a>
       </header>
       <form class="add-form" id="inbox-add">
         <input name="title" aria-label="待办" maxlength="40" placeholder="随手记一条待办" required>
-        <button type="submit">收集</button>
+        <button type="submit">保存</button>
       </form>
       <ul id="inbox-list" class="task-list"></ul>
-      <p class="today-hint">到「今日」挑选要排入的任务。</p>
+      <p class="today-hint">可以在本日任务里从备忘录挑选要做的事项。</p>
       <div class="undo-toast" role="status" hidden>
         <span></span><button type="button">撤销</button>
       </div>
@@ -39,7 +39,7 @@ export default {
           <small>${esc(TASK_MODULES[task.module]?.label || "工作")} · ${Number(task.estMinutes) || 30} 分钟</small>
         </div>
         <button type="button" class="task-del" data-delete="${esc(task.id)}" aria-label="删除 ${esc(task.title)}">×</button>
-      </li>`).join("") || '<li class="empty">还没有待收集的事项。</li>';
+      </li>`).join("") || '<li class="empty">备忘录还是空的。</li>';
     }
 
     form.addEventListener("submit", (event) => {

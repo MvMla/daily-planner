@@ -1,12 +1,15 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, normalize, save, todayKey } from "./storage.js?v=13";
-import { createSync } from "./sync.js?v=13";
-import { DEFAULT_HOME } from "./config.js?v=13";
-import today from "../modules/today/index.js?v=13";
-import account from "../modules/account/index.js?v=13";
-import game from "../modules/game/index.js?v=13";
-import inbox from "../modules/inbox/index.js?v=13";
+import { load, normalize, save, todayKey } from "./storage.js?v=14";
+import { createSync } from "./sync.js?v=14";
+import { DEFAULT_HOME } from "./config.js?v=14";
+import today from "../modules/today/index.js?v=14";
+import account from "../modules/account/index.js?v=14";
+import game from "../modules/game/index.js?v=14";
+import inbox from "../modules/inbox/index.js?v=14";
+import progress from "../modules/progress/index.js?v=14";
+import points from "../modules/points/index.js?v=14";
+import tickets from "../modules/tickets/index.js?v=14";
 
 const doc = load();
 const listeners = new Set();
@@ -48,7 +51,16 @@ const sync = createSync({
 });
 ctx.sync = sync;
 
-const modules = { today, inbox, game, account };
+const modules = { today, inbox, progress, points, tickets, game, account };
+const navLinks = new Map();
+const navEl = document.querySelector("#app-nav");
+for (const [id, module] of Object.entries(modules)) {
+  const link = document.createElement("a");
+  link.href = "#" + id;
+  link.textContent = id === "account" ? "账号" : module.title;
+  navLinks.set(id, link);
+  navEl.append(link);
+}
 
 // 主页可配置：localStorage daily-planner:settings.home，缺省取 core/config.js 的 DEFAULT_HOME
 const SETTINGS_KEY = "daily-planner:settings";
@@ -112,6 +124,10 @@ function route() {
   }
   const raw = (location.hash.replace("#", "") || "").split("/")[0];
   const id = Object.hasOwn(modules, raw) ? raw : getHome();
+  for (const [routeId, link] of navLinks) {
+    if (routeId === id) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   const view = document.querySelector("#view");
   view.innerHTML = "";
   current = modules[id];

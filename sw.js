@@ -1,4 +1,4 @@
-const VERSION = 13;
+const VERSION = 14;
 const PREFIX = "daily-planner-shell-";
 const CACHE = PREFIX + VERSION;
 const scope = self.registration.scope;
@@ -7,9 +7,12 @@ const entry = address("index.html");
 const files = [
   "styles/app.css",
   "core/main.js", "core/storage.js", "core/sync.js", "core/config.js",
-  "core/rules.js", "core/ledger.js", "core/tasks.js",
+  "core/rules.js", "core/ledger.js", "core/tasks.js", "core/timer-client.js",
   "modules/today/index.js", "modules/today/style.css",
   "modules/inbox/index.js", "modules/inbox/style.css",
+  "modules/progress/index.js", "modules/progress/style.css",
+  "modules/points/index.js", "modules/points/style.css",
+  "modules/tickets/index.js", "modules/tickets/style.css",
   "modules/account/index.js", "modules/account/style.css",
   "modules/game/index.js", "modules/game/style.css", "modules/game/actions.js",
 ].map((file) => address(file + "?v=" + VERSION));

@@ -1,10 +1,11 @@
-// modules/game/index.js —— 游戏页：本机自动计时、结算和本周积分
+// modules/game/index.js —— 游戏页：本机自动计时与结算
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
-import { mountTimerActions } from "./actions.js?v=13";
+import { mountTimerActions } from "./actions.js?v=14";
 
-const TIMER_URL = "http://127.0.0.1:8765/";
+import { TIMER_URL, watchTimer } from "../../core/timer-client.js?v=14";
+
 const FALLBACK_GAMES = [
   { id: "warframe", label: "Warframe（战甲）", short: "战甲" },
   { id: "overwatch", label: "守望先锋", short: "守望" },
@@ -28,6 +29,7 @@ function template() {
         <button type="button" id="game-back" class="game-nav-btn" title="返回上一页">← 返回</button>
         <button type="button" id="game-home" class="game-nav-btn" title="回到主页">主页</button>
         <a class="game-link" href="#account">主页设置</a>
+        <a class="game-link" href="#points">查看积分</a>
       </nav>
       <div class="game-meta">
         <span id="game-chip" class="game-chip" role="status">正在连接计时器…</span>
@@ -58,10 +60,6 @@ function template() {
     <section id="game-settlement" class="game-card" aria-labelledby="game-settlement-title" hidden>
       <h2 id="game-settlement-title" class="game-section-title">最近结算</h2>
       <div id="game-settlement-data"></div>
-    </section>
-    <section id="game-week" class="game-card" aria-labelledby="game-week-title" hidden>
-      <h2 id="game-week-title" class="game-section-title">本周积分</h2>
-      <div id="game-week-data"></div>
     </section>
     <section id="game-rules" class="game-card" aria-labelledby="game-rules-title" hidden>
       <h2 id="game-rules-title" class="game-section-title">周末加时与计时规则</h2>
@@ -137,23 +135,6 @@ function settlementView(settlement) {
     <p class="game-note">${esc(settlement.body)}</p>`;
 }
 
-function weekView(week, rule) {
-  const extra = Math.min(rule.weekend_extra_max, Math.floor(week.points_available / rule.points_per_block) * rule.block_minutes);
-  const days = week.days.map((day) => `<li ${day.is_today ? 'aria-current="date"' : ""}>
-      <span>${esc(day.label)}</span>
-      <small>${esc(day.short_date)}</small>
-      <small>${day.status === "future" ? "—" : fmtMin(day.total_minutes)}</small>
-      <strong>${day.status === "future" ? "—" : `${day.points > 0 ? "+" : ""}${day.points} 分`}</strong>
-    </li>`).join("");
-  return `<dl class="game-points">
-      <div><dt>可用</dt><dd>${week.points_available} 分</dd></div>
-      <div><dt>累计</dt><dd>${week.points_earned} / ${week.points_cap} 分</dd></div>
-      <div><dt>已用</dt><dd>${week.points_used} 分</dd></div>
-      <div><dt>可换周末加时</dt><dd>${extra} 分钟</dd></div>
-    </dl>
-    <ul class="game-days" aria-label="本周每日积分">${days}</ul>`;
-}
-
 function rulesView(today, rule) {
   const weekend = today.is_weekend
     ? `<li>今天已用加时 ${fmtMin(today.extra_used_minutes)}，可用额度 ${fmtMin(today.extra_allowed_minutes)}。</li>`
@@ -203,106 +184,14 @@ function render(root, state, isLive) {
   });
 
   root.querySelector("#game-settlement").hidden = !state;
-  root.querySelector("#game-week").hidden = !state;
   root.querySelector("#game-rules").hidden = !state;
   if (state) {
     root.querySelector("#game-settlement-data").innerHTML = settlementView(state.last_settlement);
-    root.querySelector("#game-week-data").innerHTML = weekView(state.week, state.rule);
     root.querySelector("#game-rules-data").innerHTML = rulesView(state.today, state.rule);
     root.querySelector("#game-audits").innerHTML = (state.audits ?? []).slice().reverse().map((audit) =>
       `<li><time datetime="${esc(audit.ts)}">${esc(audit.ts.slice(0, 16).replace("T", " "))}</time><span>${esc(audit.note)}</span></li>`
     ).join("");
   }
-}
-
-function watchTimer(onState) {
-  let stream, request, pollId, retryId, fallbackId;
-  let eventCursor, legacyEvents = [];
-
-  async function readLegacyEvents(state, signal) {
-    if (state.last_event_id !== eventCursor) {
-      if (state.last_event_id === 0) {
-        legacyEvents = [];
-        eventCursor = 0;
-      } else {
-        const response = await fetch(`${TIMER_URL}api/events`, { cache: "no-store", signal });
-        if (response.ok) {
-          const result = await response.json();
-          legacyEvents = result.events.filter((event) => event.kind !== "audit");
-          eventCursor = result.last_event_id;
-        }
-      }
-    }
-    state.recent_events = legacyEvents;
-    state.last_settlement ??= legacyEvents.findLast((event) => event.kind === "end") ?? null;
-  }
-
-  async function poll() {
-    if (request) return;
-    const controller = new AbortController();
-    request = controller;
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    let state = null;
-    try {
-      const response = await fetch(`${TIMER_URL}api/state`, { cache: "no-store", signal: controller.signal });
-      if (response.ok) {
-        state = await response.json();
-        if (!Object.hasOwn(state, "recent_events")) {
-          await readLegacyEvents(state, controller.signal);
-        }
-      }
-    } catch {
-      // 连接恢复后，下一次自动检查会更新页面。
-    } finally {
-      clearTimeout(timeout);
-      if (request === controller) {
-        request = undefined;
-        onState(state);
-      }
-    }
-  }
-
-  function startPolling() {
-    if (pollId !== undefined) return;
-    poll();
-    pollId = setInterval(poll, 2000);
-  }
-
-  function stopPolling() {
-    clearTimeout(fallbackId);
-    clearInterval(pollId);
-    pollId = undefined;
-    const pending = request;
-    request = undefined;
-    pending?.abort();
-  }
-
-  function connect() {
-    stream = new EventSource(`${TIMER_URL}api/state/stream`);
-    stream.addEventListener("state", (event) => {
-      const state = JSON.parse(event.data);
-      stopPolling();
-      onState(state, true);
-    });
-    stream.addEventListener("error", () => {
-      startPolling();
-      if (stream.readyState === EventSource.CLOSED) {
-        retryId = setTimeout(connect, 5000);
-      }
-    });
-  }
-
-  if (typeof EventSource === "function") {
-    fallbackId = setTimeout(startPolling, 2500);
-    connect();
-  } else {
-    startPolling();
-  }
-  return () => {
-    stream?.close();
-    clearTimeout(retryId);
-    stopPolling();
-  };
 }
 
 export default {
@@ -317,7 +206,7 @@ export default {
     const stopTimer = watchTimer((state, isLive) => {
       render(root, state, isLive);
       actions.update(state);
-    });
+    }, { includeEvents: true });
     stopWatching = () => {
       stopTimer();
       actions.stop();

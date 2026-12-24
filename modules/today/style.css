@@ -369,8 +369,7 @@
 }
 
 .today-task-text small,
-.today-events small,
-.today-quotas small {
+.today-events small {
   display: block;
   color: var(--muted);
   font-size: 11px;
@@ -388,8 +387,7 @@
   font-size: 11.5px;
 }
 
-.today-events:not([hidden]),
-.today-quotas {
+.today-events:not([hidden]) {
   display: grid;
   gap: 4px;
   margin: 0 0 8px;
@@ -404,18 +402,6 @@
   font-size: 13px;
 }
 
-.today-quotas {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  font-size: 12px;
-}
-
-.today-quotas li {
-  padding: 6px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-}
-
-.today-quotas strong,
 .today-unlock span,
 .today-unlock small {
   display: block;
@@ -465,10 +451,4 @@
 
 .undo-toast[hidden] {
   display: none;
-}
-
-@media (max-width: 420px) {
-  .today-quotas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
