@@ -1,7 +1,7 @@
-import { createMemo } from "../../core/tasks.js?v=27";
-import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=27";
-import { hasRecordedListings } from "../../core/week-plan.js?v=27";
-import { enterView } from "../../core/motion.js?v=27";
+import { createMemo } from "../../core/tasks.js?v=28";
+import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=28";
+import { hasRecordedListings } from "../../core/week-plan.js?v=28";
+import { enterView } from "../../core/motion.js?v=28";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

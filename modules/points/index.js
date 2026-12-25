@@ -1,6 +1,7 @@
-import { weeklyLedger } from "../../core/ledger.js?v=27";
-import { weekOf } from "../../core/rules.js?v=27";
-import { subscribeTimer } from "../../core/timer-client.js?v=27";
+import { weeklyLedger } from "../../core/ledger.js?v=28";
+import { weekOf } from "../../core/rules.js?v=28";
+import { subscribeTimer } from "../../core/timer-client.js?v=28";
+import { gameWeekFor } from "../../core/game-history.js?v=28";
 
 let dispose;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -17,6 +18,7 @@ function gamePoints(state) {
       <small>${escape(day.short_date)}</small>
       <small>${day.status === "future" ? "—" : `${Math.round(number(day.total_minutes))} 分钟`}</small>
       <strong>${day.status === "future" ? "—" : `${points > 0 ? "+" : ""}${points} 分`}</strong>
+      ${day.status !== "future" && day.note ? `<small class="point-day-note">${escape(day.note)}</small>` : ""}
     </li>`;
   }).join("");
   return `<dl class="point-total">
@@ -62,19 +64,32 @@ export default {
         <div><dt>本周任务累计</dt><dd>${points.taskTotal} 分</dd></div>`;
     }
 
-    const stopTimer = subscribeTimer((state) => {
-      timerNode.innerHTML = state
-        ? gamePoints(state)
-        : '<p class="planner-note">连接本机计时器后，这里会显示可用积分和可换的周末加时。</p>';
-    });
-    const unsubscribe = ctx.on(renderTasks);
+    let latest;
+    function renderGame() {
+      const date = ctx.todayKey();
+      const record = gameWeekFor(ctx.gameArchive.records(), latest, date);
+      if (!record) {
+        timerNode.innerHTML = '<p class="planner-note">连接本机计时器或同步后，可查看本周游戏积分。</p>';
+        return;
+      }
+      const { week, rules, live } = record;
+      const todayPoints = live ? latest.today?.points_today : week.days.find((day) => day.date === date)?.points;
+      timerNode.innerHTML = `<p class="planner-note">${live ? "本机计时器实时统计" : "按已结算记录统计"} ·
+        工作日按时长得分，周末加时自动扣游戏积分。</p>` +
+        gamePoints({ week, rule: rules ?? {}, today: { points_today: todayPoints } });
+    }
+    const stopTimer = subscribeTimer((state) => { latest = state; renderGame(); });
+    const unsubscribe = ctx.on(() => { renderTasks(); renderGame(); });
+    const offArchive = ctx.gameArchive.on(renderGame);
     document.addEventListener("visibilitychange", renderTasks);
     dispose = () => {
       unsubscribe();
+      offArchive();
       stopTimer();
       document.removeEventListener("visibilitychange", renderTasks);
     };
     renderTasks();
+    renderGame();
   },
   unmount() {
     dispose?.();

@@ -4,6 +4,52 @@
   padding-top: 8px;
 }
 
+.game-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.game-metrics > div, .game-archive-list > li {
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 9px;
+}
+
+.game-metrics dt, .game-archive-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.game-metrics dd {
+  margin: 3px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-archive-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.game-archive-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  overflow-wrap: anywhere;
+}
+
+.game-archive-list small {
+  display: block;
+}
+
 .game-head {
   display: flex;
   align-items: center;

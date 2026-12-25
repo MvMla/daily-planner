@@ -52,3 +52,6 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.point-days .point-day-note {
+  grid-column: 1 / -1;
+}

@@ -2,10 +2,11 @@
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
-import { mountTimerActions } from "./actions.js?v=27";
+import { mountTimerActions } from "./actions.js?v=28";
 
-import { TIMER_URL, subscribeTimer } from "../../core/timer-client.js?v=27";
-import { animateMeter } from "../../core/motion.js?v=27";
+import { TIMER_URL, subscribeTimer } from "../../core/timer-client.js?v=28";
+import { animateMeter } from "../../core/motion.js?v=28";
+import { gameArchivePanels, renderGameArchive } from "./history.js?v=28";
 
 const FALLBACK_GAMES = [
   { id: "warframe", label: "Warframe（战甲）", short: "战甲" },
@@ -37,6 +38,7 @@ function template() {
       </div>
     </header>
     <div id="game-summary"></div>
+    ${gameArchivePanels()}
     <section class="game-card" aria-labelledby="game-status-title">
       <div class="game-section-head">
         <h2 id="game-status-title" class="game-section-title">游戏计时</h2>
@@ -112,8 +114,8 @@ function heroView(s) {
 
 function offlineView() {
   return `<div class="game-card game-offline">
-    <p class="game-offline-t">正在等待本机计时服务</p>
-    <p class="game-hint">双击桌面「游戏计时」启动服务，网页会自动连上。若浏览器询问是否允许访问本地网络，请选择允许。</p>
+    <p class="game-offline-t">本机计时器暂未连接</p>
+    <p class="game-hint">下方可查看已同步的结算记录。查看实时状态时，在计时电脑启动「游戏计时」并允许网页访问本机。</p>
   </div>`;
 }
 
@@ -207,12 +209,21 @@ export default {
     root.querySelector("#game-back").addEventListener("click", context.nav.back);
     root.querySelector("#game-home").addEventListener("click", context.nav.home);
     const actions = mountTimerActions(root, TIMER_URL);
+    let latest;
+    const renderArchive = () => renderGameArchive(root, context, latest);
     const stopTimer = subscribeTimer((state, isLive) => {
+      latest = state;
       render(root, state, isLive);
       actions.update(state);
+      renderArchive();
     });
+    const offDoc = context.on(renderArchive);
+    const offArchive = context.gameArchive.on(renderArchive);
+    renderArchive();
     stopWatching = () => {
       stopTimer();
+      offDoc();
+      offArchive();
       actions.stop();
     };
   },

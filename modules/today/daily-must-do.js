@@ -1,4 +1,4 @@
-import { confirmControl, enterView } from "../../core/motion.js?v=27";
+import { confirmControl, enterView } from "../../core/motion.js?v=28";
 
 const DEFAULTS = ["调整往期广告", "回复客户消息"];
 const PREVIOUS_AD_STEPS = new Set(["创建今日广告", "创建本品广告"]);

@@ -1,4 +1,4 @@
-import { listingReady, publishedCount } from "../../core/task-completion.js?v=27";
+import { listingReady, publishedCount } from "../../core/task-completion.js?v=28";
 
 const PER_PAGE = 3;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>

@@ -3,6 +3,7 @@ export const TIMER_URL = "http://127.0.0.1:8765/";
 export function watchTimer(onState, { includeEvents = false } = {}) {
   let stream, request, pollId, retryId, fallbackId;
   let eventCursor, legacyEvents = [];
+  let polling = false, pollDelay = 2000, reconnectDelay = 5000;
 
   async function readLegacyEvents(state, signal) {
     if (state.last_event_id !== eventCursor) {
@@ -43,36 +44,45 @@ export function watchTimer(onState, { includeEvents = false } = {}) {
       if (request === controller) {
         request = undefined;
         onState(state);
+        if (polling) {
+          if (state) pollDelay = 2000;
+          pollId = setTimeout(poll, pollDelay);
+          if (!state) pollDelay = Math.min(30000, pollDelay * 2);
+        }
       }
     }
   }
 
   function startPolling() {
-    if (pollId !== undefined) return;
+    if (polling) return;
+    polling = true;
     poll();
-    pollId = setInterval(poll, 2000);
   }
 
   function stopPolling() {
     clearTimeout(fallbackId);
-    clearInterval(pollId);
-    pollId = undefined;
+    clearTimeout(pollId);
+    polling = false;
+    pollDelay = 2000;
     const pending = request;
     request = undefined;
     pending?.abort();
   }
 
   function connect() {
+    retryId = undefined;
     stream = new EventSource(`${TIMER_URL}api/state/stream`);
     stream.addEventListener("state", (event) => {
       const state = JSON.parse(event.data);
       stopPolling();
+      reconnectDelay = 5000;
       onState(state, true);
     });
     stream.addEventListener("error", () => {
       startPolling();
-      if (stream.readyState === EventSource.CLOSED) {
-        retryId = setTimeout(connect, 5000);
+      if (stream.readyState === EventSource.CLOSED && retryId === undefined) {
+        retryId = setTimeout(connect, reconnectDelay);
+        reconnectDelay = Math.min(30000, reconnectDelay * 2);
       }
     });
   }

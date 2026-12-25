@@ -1,5 +1,5 @@
 // modules/account/index.js —— 账号与同步页：只负责本页渲染与事件
-import { conflictComparison } from "./conflict.js?v=27";
+import { conflictComparison } from "./conflict.js?v=28";
 
 let ctx, root, off = null, msg = "", busy = false;
 

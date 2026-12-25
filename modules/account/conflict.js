@@ -1,4 +1,4 @@
-import { publishedCount } from "../../core/task-completion.js?v=27";
+import { publishedCount } from "../../core/task-completion.js?v=28";
 
 const STATUSES = { today: "今日进行中", done: "已完成", inbox: "待安排", planned: "已顺延", dropped: "已删除" };
 const escape = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
@@ -73,7 +73,7 @@ export function conflictComparison(versions) {
   const settings = Object.entries({
     taskTemplates: "任务模板", templateQuantities: "模板上次使用数量",
     dailyMustDoTemplate: "必做清单", dailyMustDoSchedule: "必做重复日期",
-    stages: "阶段", timeTickets: "时间券", weekReviews: "周复盘",
+    stages: "阶段", timeTickets: "时间券", weekReviews: "周复盘", gameHistory: "游戏计时记录",
   }).filter(([key]) => {
     const empty = ["taskTemplates", "dailyMustDoTemplate", "stages", "timeTickets"].includes(key) ? [] : {};
     return canonical(local?.[key] ?? empty) !== canonical(cloud?.[key] ?? empty);
