@@ -1,4 +1,4 @@
-import { TASK_MODULES } from "./rules.js?v=17";
+import { TASK_MODULES } from "./rules.js?v=18";
 
 function taskId() {
   const suffix = crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(1))[0].toString(36);

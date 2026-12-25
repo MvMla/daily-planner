@@ -1,4 +1,4 @@
-import { weekDraft, weekStart, QUOTA_LABELS } from "./week-plan.js?v=17";
+import { weekDraft, weekStart, QUOTA_LABELS } from "./week-plan.js?v=18";
 
 const MODULES = [...Object.keys(QUOTA_LABELS), "game"];
 const CONTROLLED = ["quotas", "gameGoal", "gameBudgetMinutes", "gameAllocations"];

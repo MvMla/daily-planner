@@ -29,3 +29,107 @@
 .import-fields dt { font-weight:600; }
 .import-fields dd { margin:0 0 6px; }
 .import-fields small { display:block; color:var(--muted); }
+.weekly-entry {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--accent);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.weekly-entry:hover,
+.weekly-entry:focus-visible {
+  border-color: var(--accent);
+}
+
+.weekly-entry-info {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.weekly-entry-info strong {
+  font-size: 15px;
+}
+
+#weekly-entry-count,
+.weekly-entry-action {
+  font-size: 12px;
+}
+
+#weekly-entry-count {
+  color: var(--muted);
+}
+
+.weekly-entry-action {
+  white-space: nowrap;
+}
+
+.weekly-entry-track {
+  height: 5px;
+  max-width: 220px;
+  background: var(--accent-soft);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#weekly-entry-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+
+.weekly-dialog {
+  width: min(556px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.weekly-dialog::backdrop {
+  background: rgb(31 35 40 / 45%);
+}
+
+.weekly-dialog-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+
+.weekly-dialog-top h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 19px;
+}
+
+.week-switch button {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

@@ -1,5 +1,5 @@
-import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=17";
-import { QUOTA_LABELS } from "../../core/week-plan.js?v=17";
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=18";
+import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=18";
 
 const UNDO_KEY = "daily-planner:plan-import-undo";
 const UNDO_WINDOW = 24 * 60 * 60 * 1000;
@@ -54,12 +54,12 @@ export default {
   title: "规划导入",
   mount(root, ctx) {
     root.innerHTML = `<section>
-      <header class="week-head"><h1 class="planner-page-title">规划导入</h1><a id="import-week-link" href="#week">返回周排</a></header>
+      <header class="week-head"><h1 class="planner-page-title">规划导入</h1><a id="import-week-link" href="#today/weekly">返回周常安排</a></header>
       <form id="import-form" class="planner-panel week-form">
         <label>规划块<textarea id="import-source" rows="10" maxlength="120000" required placeholder="粘贴 planner-plan JSON，支持版本 1 和 2"></textarea></label>
         <div class="week-actions">
-          <button type="button" data-plan-file="work">载入示例工作计划</button>
-          <button type="button" data-plan-file="game">载入示例游戏计划</button>
+          <button type="button" data-plan-file="work">载入 2026-W53 工作计划</button>
+          <button type="button" data-plan-file="game">载入 2026-W53 游戏计划</button>
         </div>
         <label id="import-include-label" class="import-checkbox" hidden><input id="import-include" type="checkbox">应用规划块附带的正式配额与游戏安排</label>
         <div class="week-actions">
@@ -79,6 +79,8 @@ export default {
     const page = root.querySelector("section");
     const input = el("import-source"), opts = el("import-include"), confirm = el("import-confirm");
     const display = el("import-preview");
+    const returnWeek = location.hash.split("/")[1];
+    if (weekStart(returnWeek)) el("import-week-link").href = "#today/weekly/" + returnWeek;
     let parsed, preview;
     let exampleRequest = 0;
     const message = (text) => { el("import-status").textContent = text; };
@@ -95,7 +97,7 @@ export default {
       if (!parsed) { display.innerHTML = ""; return; }
       const result = previewPlan(parsed, ctx.doc, { includeSettings: opts.checked });
       if (clearMessage) message("");
-      el("import-week-link").href = "#week/" + parsed.week;
+      el("import-week-link").href = "#today/weekly/" + parsed.week;
       const protectedInfo = result.protectedFields.length
         ? `<p class="planner-note">保留现有设置 · ${result.protectedFields.map((n) => NAMES[n]).join("、")}</p>` : "";
       if (result.errors.length) {
@@ -146,7 +148,7 @@ export default {
         invalidate();
         message("正在读取示例…");
         try {
-          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=17`, import.meta.url));
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=18`, import.meta.url));
           if (!reply.ok) throw new Error("示例读取失败");
           const value = await reply.text();
           if (request !== exampleRequest || !page.isConnected) return;

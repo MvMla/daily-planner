@@ -1,10 +1,12 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
-  isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES,
-} from "../../core/rules.js?v=17";
-import { createTask } from "../../core/tasks.js?v=17";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=17";
-import { bindTaskSorting } from "./sort.js?v=17";
+  isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES, weekOf, weeklyProgress,
+} from "../../core/rules.js?v=18";
+import { createTask } from "../../core/tasks.js?v=18";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=18";
+import { bindTaskSorting } from "./sort.js?v=18";
+import { mountWeeklyPlan } from "./weekly-plan.js?v=18";
+import { weekStart } from "../../core/week-plan.js?v=18";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -32,6 +34,21 @@ function taskFields(modules, extra = false) {
 
 function template() {
   return `<section class="today">
+    <button type="button" class="weekly-entry" id="weekly-entry" aria-haspopup="dialog" aria-controls="weekly-dialog">
+      <span class="weekly-entry-info">
+        <strong>周常挑战进度</strong>
+        <span class="weekly-entry-track" aria-hidden="true"><span id="weekly-entry-fill"></span></span>
+        <span id="weekly-entry-count"></span>
+      </span>
+      <span class="weekly-entry-action">进入周常安排 <span aria-hidden="true">→</span></span>
+    </button>
+    <dialog id="weekly-dialog" class="weekly-dialog" aria-labelledby="weekly-title">
+      <header class="weekly-dialog-top">
+        <h2 id="weekly-title">周常安排</h2>
+        <button type="button" id="weekly-close" class="today-button" autofocus>关闭</button>
+      </header>
+      <div id="weekly-body"></div>
+    </dialog>
     <header class="today-head">
       <div><h1 class="today-title">本日任务</h1><time class="today-date" id="today-date"></time></div>
       <nav class="today-meta" aria-label="今日页导航">
@@ -227,6 +244,10 @@ export default {
     const extras = el("extra-form");
     const mitList = el("mit-list");
     const undo = el("task-undo");
+    const weeklyEntry = el("weekly-entry");
+    const weeklyDialog = el("weekly-dialog");
+    const weeklyBody = el("weekly-body");
+    let disposeWeek;
     let shownDate, feedbackTimer, undoTimer, removed;
 
     function moveTask(id, before) {
@@ -250,6 +271,31 @@ export default {
     }
 
     const sorting = bindTaskSorting(mitList, moveTask);
+
+    function showWeek(key) {
+      disposeWeek?.();
+      if (!weeklyDialog.open) weeklyDialog.showModal();
+      window.history.replaceState(window.history.state, "", "#today/weekly/" + key);
+      disposeWeek = mountWeeklyPlan(weeklyBody, ctx, key, {
+        selectWeek: showWeek,
+        finish: () => {
+          weeklyDialog.close();
+          announce("周常安排已保存。");
+        },
+      });
+    }
+
+    weeklyEntry.addEventListener("click", () => showWeek(weekOf(ctx.todayKey()).key));
+    el("weekly-close").addEventListener("click", () => weeklyDialog.close());
+    weeklyDialog.addEventListener("close", () => {
+      if (weeklyDialog.open) return;
+      disposeWeek?.();
+      disposeWeek = undefined;
+      weeklyBody.replaceChildren();
+      if (weeklyDialog.isConnected && location.hash.startsWith("#today/weekly")) {
+        window.history.replaceState(window.history.state, "", "#today");
+      }
+    });
 
     function findTaskRow(id) {
       return [...mitList.querySelectorAll("li[data-id]")].find((row) => row.dataset.id === id);
@@ -364,6 +410,11 @@ export default {
       const open = !log?.mitLocked && tasks.length < limit;
       const result = dailyResult(ctx.doc, date);
       const ledger = weeklyLedger(ctx.doc, date);
+      const quotas = weeklyProgress(ctx.doc, date).filter(({ target }) => target > 0);
+      const goal = quotas.reduce((sum, { target }) => sum + target, 0);
+      const completed = quotas.reduce((sum, { done, target }) => sum + Math.min(done, target), 0);
+      el("weekly-entry-count").textContent = goal ? `本周配额 ${completed} / ${goal} 次` : "本周尚未设置配额";
+      el("weekly-entry-fill").style.width = goal ? `${100 * completed / goal}%` : "0%";
 
       if (!baseline.dataset.draft) {
         baseline.elements.sleepHours.value = log?.sleepHours ?? "";
@@ -648,10 +699,14 @@ export default {
       clearTimeout(feedbackTimer);
       dismissUndo();
       sorting.stop();
+      disposeWeek?.();
+      disposeWeek = undefined;
       document.removeEventListener("visibilitychange", onDate);
     };
     renderSync();
     render();
+    const [, panel, key] = location.hash.split("/");
+    if (panel === "weekly") showWeek(weekStart(key) ? key : weekOf(ctx.todayKey()).key);
   },
   unmount() {
     dispose?.();
