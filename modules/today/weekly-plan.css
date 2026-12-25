@@ -133,3 +133,27 @@
   font-size: 13px;
   cursor: pointer;
 }
+
+.week-module-plans {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.week-module-plans section {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+
+.week-module-plans h3,
+.week-module-plans p,
+.week-module-plans ol {
+  margin-bottom: 0;
+}
+
+.week-module-plans h3 {
+  margin-top: 0;
+  font-size: 14px;
+}

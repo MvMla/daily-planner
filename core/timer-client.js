@@ -89,3 +89,22 @@ export function watchTimer(onState, { includeEvents = false } = {}) {
     stopPolling();
   };
 }
+
+const listeners = new Set();
+let sharedSnapshot, listening = false;
+
+export function subscribeTimer(listener) {
+  listeners.add(listener);
+  if (sharedSnapshot) listener(...sharedSnapshot);
+  if (!listening) {
+    listening = true;
+    watchTimer((state, live) => {
+      sharedSnapshot = [state, live];
+      for (const onState of listeners) {
+        try { onState(state, live); }
+        catch (error) { console.error("[timer] listener failed", error); }
+      }
+    }, { includeEvents: true });
+  }
+  return () => listeners.delete(listener);
+}

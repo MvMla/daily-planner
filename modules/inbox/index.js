@@ -1,6 +1,7 @@
-import { createMemo } from "../../core/tasks.js?v=22";
-import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=22";
-import { hasRecordedListings } from "../../core/week-plan.js?v=22";
+import { createMemo } from "../../core/tasks.js?v=26";
+import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=26";
+import { hasRecordedListings } from "../../core/week-plan.js?v=26";
+import { enterView } from "../../core/motion.js?v=26";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -12,14 +13,14 @@ export default {
     root.innerHTML = `<section class="today inbox">
       <header class="today-head">
         <h1 class="today-title">备忘录</h1>
-        <a class="today-sync" href="#today">本日任务</a>
+        <a class="today-sync" href="#today">今日面板</a>
       </header>
       <form class="add-form" id="inbox-add">
         <input name="title" aria-label="待办" maxlength="40" placeholder="随手记一条待办" required>
         <button type="submit">保存</button>
       </form>
       <ul id="inbox-list" class="task-list"></ul>
-      <p class="today-hint">保存后会自动出现在本日任务的备忘录区域，完成一条得 +0.5 分。</p>
+      <p class="today-hint">保存后会自动出现在今日面板的备忘录区域，完成一条得 +0.5 分。</p>
       <details id="pending-plans" class="today-capture" hidden>
         <summary>待安排的积分任务</summary>
         <ul id="pending-plan-list" class="task-list"></ul>
@@ -64,6 +65,7 @@ export default {
       const title = form.elements.namedItem("title");
       if (!title.value.trim()) return;
       ctx.commit((doc) => doc.tasks.push(createMemo(title.value)));
+      enterView(list.lastElementChild);
       form.reset();
       title.focus();
     });

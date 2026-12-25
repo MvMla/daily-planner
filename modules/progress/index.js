@@ -1,6 +1,5 @@
-import { weeklyLedger } from "../../core/ledger.js?v=22";
-import { weekOf, weeklyProgress } from "../../core/rules.js?v=22";
-import { listingProgress } from "../../core/week-plan.js?v=22";
+import { weekOf, weeklyProgress } from "../../core/rules.js?v=26";
+import { listingProgress } from "../../core/week-plan.js?v=26";
 
 let unsubscribe;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -25,7 +24,6 @@ export default {
       const week = weekOf(date);
       const quotas = weeklyProgress(ctx.doc, date);
       const listing = listingProgress(ctx.doc, week.key);
-      const { interrupts } = weeklyLedger(ctx.doc, date);
       const focus = ctx.doc.weekPlans?.[week.key]?.focus;
       root.innerHTML = `<section>
         <h1 class="planner-page-title">每周进度</h1>
@@ -40,12 +38,6 @@ export default {
         <section class="planner-panel" aria-labelledby="weekly-quota-heading">
           <h2 id="weekly-quota-heading">本周配额</h2>
           <ul class="progress-quotas">${quotas.map(quotaRow).join("")}</ul>
-        </section>
-        <section class="planner-panel" aria-labelledby="weekly-interrupt-heading">
-          <h2 id="weekly-interrupt-heading">本周突发</h2>
-          <p class="progress-summary">${interrupts.count ? `${interrupts.count} 次，共 ${interrupts.minutes} 分钟` : "本周暂无突发记录。"}</p>
-          ${interrupts.displaced.length ? `<h3 class="progress-displaced-title">受影响的任务</h3>
-            <ul class="progress-displaced">${interrupts.displaced.map((title) => `<li>${escape(title)}</li>`).join("")}</ul>` : ""}
         </section>
       </section>`;
     }

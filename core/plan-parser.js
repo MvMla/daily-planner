@@ -1,5 +1,5 @@
-import { weekDraft, weekStart, MAX_LISTING_TARGET, QUOTA_LABELS } from "./week-plan.js?v=22";
-import { parseTaskTemplate } from "./task-templates.js?v=22";
+import { weekDraft, weekStart, MAX_LISTING_TARGET, QUOTA_LABELS, WEEK_MODULES } from "./week-plan.js?v=26";
+import { parseTaskTemplate } from "./task-templates.js?v=26";
 
 const MODULES = [...Object.keys(QUOTA_LABELS), "game"];
 const CONTROLLED = ["quotas", "gameGoal", "gameBudgetMinutes", "gameAllocations"];
@@ -7,6 +7,40 @@ const DAY = 86400000;
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const integer = (value, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value) && value >= min && value <= max;
 const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
+
+function readOutline(value, path, errors) {
+  if (!Array.isArray(value) || value.length > 3 ||
+      !value.every((line) => nonblank(line) && Array.from(line.trim()).length <= 24)) {
+    errors.push(`${path} 最多 3 条，每条为 1 至 24 个字。`);
+    return;
+  }
+  return value.map((line) => line.trim());
+}
+
+function readModulePlans(value, errors) {
+  if (!isObject(value) || !Object.keys(value).length) {
+    errors.push("weekPlan.modulePlans 需要至少一项模块规划。");
+    return;
+  }
+  const plans = {};
+  for (const [id, entry] of Object.entries(value)) {
+    const path = `weekPlan.modulePlans.${id}`;
+    if (!Object.hasOwn(WEEK_MODULES, id) || !isObject(entry) || !Object.keys(entry).length ||
+        Object.keys(entry).some((key) => !["goal", "outline"].includes(key))) {
+      errors.push(`${path} 须为工作、学习或游戏模块的规划，只包含 goal 或 outline。`);
+      continue;
+    }
+    const plan = {};
+    if (Object.hasOwn(entry, "goal")) {
+      if (typeof entry.goal !== "string" || Array.from(entry.goal.trim()).length > 200) {
+        errors.push(`${path}.goal 须为最多 200 字的文字。`);
+      } else plan.goal = entry.goal.trim();
+    }
+    if (Object.hasOwn(entry, "outline")) plan.outline = readOutline(entry.outline, path + ".outline", errors);
+    plans[id] = plan;
+  }
+  return plans;
+}
 
 export function parsePlan(input) {
   let raw;
@@ -102,6 +136,10 @@ export function parsePlan(input) {
       else plan[key] = fields[key].trim();
     }
   }
+  if (fields.modulePlans !== undefined) {
+    if (version !== 2) errors.push("模块规划需要 version 2。");
+    plan.modulePlans = readModulePlans(fields.modulePlans, errors);
+  }
   if (fields.quotas !== undefined) {
     plan.quotas = {};
     if (!isObject(fields.quotas)) errors.push("weekPlan.quotas 必须是对象。");
@@ -141,10 +179,7 @@ export function parsePlan(input) {
   if (fields.outline !== undefined || fields.suggestedQuotas !== undefined) {
     if (version !== 2) errors.push("周纲与建议配额需要 version 2。");
     if (fields.outline !== undefined) {
-      if (!Array.isArray(fields.outline) || fields.outline.length > 3 ||
-          !fields.outline.every((line) => nonblank(line) && Array.from(line.trim()).length <= 24)) {
-        errors.push("outline 最多 3 条，每条为 1 至 24 个字。");
-      } else plan.outline = fields.outline.map((line) => line.trim());
+      plan.outline = readOutline(fields.outline, "outline", errors);
     }
     if (isObject(fields.suggestedQuotas)) {
       plan.suggestedQuotas = Object.fromEntries(Object.entries(fields.suggestedQuotas)
@@ -176,6 +211,29 @@ function overlapErrors(stages, affected) {
   return errors;
 }
 
+function mergeWeekFields(base, fields) {
+  const plan = { ...base, ...fields };
+  for (const key of ["quotas", "suggestedQuotas"]) {
+    if (Object.hasOwn(fields, key)) plan[key] = { ...base[key], ...fields[key] };
+  }
+  if (fields.modulePlans) {
+    plan.modulePlans = { ...base.modulePlans };
+    for (const [module, entry] of Object.entries(fields.modulePlans)) {
+      plan.modulePlans[module] = { ...base.modulePlans?.[module], ...entry };
+    }
+  }
+  return plan;
+}
+
+function changedPaths(fields) {
+  return Object.entries(fields).flatMap(([key, value]) => {
+    if (key === "modulePlans") return Object.entries(value).flatMap(([module, entry]) =>
+      Object.keys(entry).map((field) => [key, module, field]));
+    if (["quotas", "suggestedQuotas"].includes(key)) return Object.keys(value).map((module) => [key, module]);
+    return [[key]];
+  });
+}
+
 export function previewPlan(plan, doc, { includeSettings = false } = {}) {
   const old = doc.weekPlans?.[plan.week] ?? null;
   const stages = plan.stages.map((next) => ({ before: (doc.stages || []).find(({ id }) => id === next.id) ?? null, after: next }));
@@ -185,12 +243,16 @@ export function previewPlan(plan, doc, { includeSettings = false } = {}) {
   const templates = (plan.templates || []).map((after) => ({
     before: (doc.taskTemplates || []).find(({ id }) => id === after.id) ?? null, after,
   }));
+  for (const { before, after } of [...stages, ...templates]) {
+    if (before && before.module !== after.module) {
+      errors.push(`「${after.title}」的 ID 已用于其他模块，请换一个 ID。`);
+    }
+  }
   const fields = { ...plan.fields };
   const protectedFields = plan.version === 2 && !includeSettings ? CONTROLLED.filter((key) => Object.hasOwn(fields, key)) : [];
   for (const key of protectedFields) delete fields[key];
-  const next = Object.keys(fields).length
-    ? { ...weekDraft(doc, plan.week), ...fields }
-    : null;
+  const paths = changedPaths(fields);
+  const next = paths.length ? mergeWeekFields(weekDraft(doc, plan.week), fields) : null;
   if (!next && !stages.length && !templates.length) errors.push("没有可以导入的内容。若要应用附带的配额或游戏安排，请明确选择。");
-  return { errors, week: plan.week, stages, templates, before: old, after: next, fields: Object.keys(fields), protectedFields };
+  return { errors, week: plan.week, stages, templates, before: old, after: next, paths, protectedFields };
 }

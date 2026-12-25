@@ -1,8 +1,9 @@
-import { weekOf } from "./rules.js?v=22";
-import { confirmedListingItems } from "./task-completion.js?v=22";
+import { weekOf } from "./rules.js?v=26";
+import { confirmedListingItems } from "./task-completion.js?v=26";
 
 const DAY = 86400000;
 export const QUOTA_LABELS = { work: "工作", study: "学习", fitness: "健身", social: "人际" };
+export const WEEK_MODULES = { work: "工作", study: "学习", game: "游戏" };
 export const MAX_LISTING_TARGET = 9999;
 const isDay = (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
 
@@ -51,8 +52,19 @@ export function weekDraft(doc, key, inherit = false) {
   delete plan.outline;
   delete plan.suggestedQuotas;
   delete plan.penaltyPoints;
-  if (!inherit) delete plan.listingTarget;
+  if (!inherit) {
+    delete plan.listingTarget;
+    delete plan.modulePlans;
+  }
   return { ...plan, week: key };
+}
+
+export function moduleWeekPlan(plan, module) {
+  const entry = plan?.modulePlans?.[module];
+  return {
+    goal: entry?.goal ?? (module === "game" ? plan?.gameGoal : "") ?? "",
+    outline: entry?.outline ?? [],
+  };
 }
 
 export function rebalanceShares(allocations, index, share) {

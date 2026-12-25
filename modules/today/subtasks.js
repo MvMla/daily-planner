@@ -1,4 +1,4 @@
-import { subtasksFor } from "../../core/task-completion.js?v=22";
+import { subtasksFor } from "../../core/task-completion.js?v=26";
 
 const h = (text) => String(text ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -20,7 +20,7 @@ export function subtaskView(task) {
           <div class="subtask-controls">
             <button type="button" class="today-button" data-subtask="${index}" data-subtask-delta="-1"
               aria-label="${label} 减少一次" ${doneCount === 0 ? "disabled" : ""}>−</button>
-            <span aria-label="已完成 ${doneCount} 次，共 ${count} 次">${doneCount} / ${count} 次</span>
+            <output aria-label="已完成 ${doneCount} 次，共 ${count} 次">${doneCount} / ${count} 次</output>
             ${doneCount === count ? '<span class="subtask-done" aria-label="已达标">✓</span>' : ""}
             <button type="button" class="today-button" data-subtask="${index}" data-subtask-delta="1"
               aria-label="${label} 完成一次" ${doneCount === count ? "disabled" : ""}>＋</button>

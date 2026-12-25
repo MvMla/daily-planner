@@ -1,8 +1,9 @@
-import { capacity, plannedTasks, TASK_MODULES } from "../../core/rules.js?v=22";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=22";
-import { addTaskToToday, createTask } from "../../core/tasks.js?v=22";
-import { parseTaskTemplate } from "../../core/task-templates.js?v=22";
-import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=22";
+import { capacity, plannedTasks, TASK_MODULES } from "../../core/rules.js?v=26";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=26";
+import { addTaskToToday, createTask } from "../../core/tasks.js?v=26";
+import { parseTaskTemplate } from "../../core/task-templates.js?v=26";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=26";
+import { enterView } from "../../core/motion.js?v=26";
 
 export default {
   id: "workshop",
@@ -12,7 +13,7 @@ export default {
       <header class="today-head">
         <h1 class="today-title">任务工坊</h1>
         <nav class="today-meta" aria-label="任务工坊导航">
-          <a class="today-sync" href="#today">返回本日任务</a>
+          <a class="today-sync" href="#today">返回今日面板</a>
           <a class="today-sync" href="#plan-import">导入规划</a>
         </nav>
       </header>
@@ -73,11 +74,12 @@ export default {
       if (errors) { status.textContent = errors.join(" "); return; }
       if (saveTemplate) {
         if (ctx.doc.taskTemplates.some(({ title, module }) => title === template.title && module === template.module)) {
-          status.textContent = "这个模块已有同名模板。可换个名称保存，或直接加入本日任务。";
+          status.textContent = "这个模块已有同名模板。可换个名称保存，或直接加入今日面板。";
           return;
         }
         ctx.commit((doc) => { doc.taskTemplates.push(template); });
-        status.textContent = `「${template.title}」已保存，可在本日任务的对应模块中选择。`;
+        status.textContent = `「${template.title}」已保存，可在今日面板的对应模块中选择。`;
+        enterView(status);
         return;
       }
       const task = createTask(template);
@@ -88,6 +90,7 @@ export default {
       showDefaults();
       render();
       status.textContent = task.status === "today" ? `「${task.title}」已加入今日。` : `「${task.title}」已保存到待安排。`;
+      enterView(status);
     });
     showDefaults();
     render();

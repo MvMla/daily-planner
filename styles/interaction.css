@@ -1,0 +1,151 @@
+:root {
+  --motion-ease: cubic-bezier(.2, .78, .25, 1);
+  --motion-fast: 145ms;
+  --motion-medium: 215ms;
+  --focus-ring: 0 0 0 3px rgb(32 88 171 / 17%);
+}
+
+#view [hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+#view :is(.today-title, .game-title, .acc-title) {
+  color: var(--text);
+  font-size: 27px;
+  line-height: 1.25;
+}
+
+#app-nav a,
+#view :is(button, summary, a, input[type="checkbox"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+#app-nav a:active,
+#view :is(button:not(:disabled), summary, input[type="checkbox"]:not(:disabled)):active {
+  transform: scale(.97);
+}
+
+:is(#app-nav, #view) :is(button, summary, a, input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#view :is(input:not([type="checkbox"]), select, textarea) {
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+#view :is(input:not([type="checkbox"]), select, textarea):focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+#view :is(.today-form, .week-form) :is(input:not([type="checkbox"]), select, textarea) {
+  border-radius: 10px;
+}
+
+#view :is(.today-button, .game-button, .acc-btn, .week-actions button, .week-switch button) {
+  border-radius: 10px;
+  min-height: 33px;
+}
+
+#view .today-task-reward {
+  white-space: nowrap;
+}
+
+#view .today-memo-link {
+  padding: 4px 9px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+#view .today-memo-link:active {
+  background: #dce9fb;
+}
+
+#view #weekly-entry-fill {
+  transition: width 300ms var(--motion-ease);
+}
+
+#view details[open] > :not(summary),
+#view :is(.undo-toast, .today-feedback):not([hidden]),
+#view :is(.acc-msg, .game-feedback, .week-feedback):not(:empty) {
+  animation: content-reveal var(--motion-medium) var(--motion-ease);
+}
+
+@keyframes content-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  #view details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    interpolate-size: allow-keywords;
+    transition: block-size var(--motion-medium) var(--motion-ease), opacity var(--motion-fast) ease,
+      content-visibility var(--motion-medium) allow-discrete;
+  }
+
+  #view details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  #view details[open] > :not(summary) {
+    animation: none;
+  }
+}
+
+#view dialog[open]:not([data-closing]) {
+  animation: dialog-enter 230ms var(--motion-ease);
+}
+
+#view dialog[open]::backdrop {
+  animation: content-reveal var(--motion-medium) ease;
+}
+
+#view dialog[data-closing]::backdrop {
+  animation: content-reveal var(--motion-fast) ease reverse both;
+}
+
+@keyframes dialog-enter {
+  from { opacity: 0; transform: translateY(14px) scale(.982); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (pointer: coarse) {
+  #app-nav a,
+  #view :is(.today-primary, .game-button, .acc-btn, .week-actions button, #extra-open, [data-add-subtask]) {
+    min-height: 44px;
+  }
+  #view :is(input:not([type="checkbox"]), select, textarea) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-nav a,
+  #view *,
+  #view dialog::backdrop {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+
+  @supports selector(details::details-content) {
+    #view details::details-content {
+      transition-duration: 0s !important;
+    }
+  }
+
+  #app-nav a:active,
+  #view :is(button, summary, input[type="checkbox"]):active {
+    transform: none;
+  }
+}

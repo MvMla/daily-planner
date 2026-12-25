@@ -1,0 +1,16 @@
+{
+  "type": "planner-plan",
+  "version": 2,
+  "week": "2026-W53",
+  "weekPlan": {
+    "modulePlans": {
+      "study": {
+        "goal": "学完两个章节，整理一页笔记，并完成一次自测。",
+        "outline": ["学习两个章节", "整理一页笔记", "完成一次自测并记录错题"]
+      }
+    },
+    "suggestedQuotas": {
+      "study": 4
+    }
+  }
+}

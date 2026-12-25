@@ -1,3 +1,5 @@
+import { enterView } from "../../core/motion.js?v=26";
+
 export function mountSubtaskEditor(fieldset) {
   fieldset.innerHTML = `<legend>小任务</legend>
     <div class="subtask-editor-rows"></div>
@@ -22,7 +24,11 @@ export function mountSubtaskEditor(fieldset) {
     for (const button of rows.querySelectorAll("[data-remove-subtask]")) button.disabled = rows.children.length === 1;
   }
 
-  add.addEventListener("click", () => append().querySelector("input").focus());
+  add.addEventListener("click", () => {
+    const row = append();
+    enterView(row);
+    row.querySelector("input").focus();
+  });
   rows.addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove-subtask]");
     if (!button || rows.children.length <= 1) return;

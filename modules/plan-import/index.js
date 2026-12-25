@@ -1,10 +1,11 @@
-import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=22";
-import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=22";
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=26";
+import { moduleWeekPlan, QUOTA_LABELS, WEEK_MODULES, weekStart } from "../../core/week-plan.js?v=26";
+import { enterView } from "../../core/motion.js?v=26";
 
 const UNDO_KEY = "daily-planner:plan-import-undo";
 const UNDO_WINDOW = 24 * 60 * 60 * 1000;
 const NAMES = {
-  focus:"本周主题", outline:"本周方向", suggestedQuotas:"建议配额", quotas:"正式配额",
+  focus:"共用周主题", outline:"共用周方向", suggestedQuotas:"建议配额", quotas:"正式配额",
   gameGoal:"游戏目标", gameBudgetMinutes:"游戏预算", gameAllocations:"游戏占比",
   listingTarget:"上架目标（件）",
 };
@@ -51,6 +52,19 @@ function describe(value) {
   return value === undefined || value === "" ? "空" : String(value);
 }
 
+function labelFor([key, module, detail]) {
+  if (key === "modulePlans") return WEEK_MODULES[module] + (detail === "goal" ? "目标" : "方向");
+  return module ? `${NAMES[key]} · ${QUOTA_LABELS[module] || WEEK_MODULES[module]}` : NAMES[key];
+}
+
+function describeField(plan, path) {
+  const [key, module, detail] = path;
+  const value = key === "modulePlans" ? moduleWeekPlan(plan, module)[detail]
+    : path.reduce((part, property) => part?.[property], plan);
+  const text = describe(value);
+  return typeof value === "number" && module ? `${text} 次` : text;
+}
+
 export default {
   id: "plan-import",
   title: "规划导入",
@@ -62,6 +76,7 @@ export default {
         <label>规划块<textarea id="import-source" rows="10" maxlength="120000" required placeholder="粘贴 planner-plan JSON，支持版本 1 和 2"></textarea></label>
         <div class="week-actions">
           <button type="button" data-plan-file="work">载入 2026-W53 工作计划</button>
+          <button type="button" data-plan-file="study">载入 2026-W53 学习计划</button>
           <button type="button" data-plan-file="game">载入 2026-W53 游戏计划</button>
         </div>
         <label id="import-include-label" class="import-checkbox" hidden><input id="import-include" type="checkbox">应用规划块附带的正式配额与游戏安排</label>
@@ -114,14 +129,15 @@ export default {
       display.innerHTML = `<h2>导入预览 · ${result.week}</h2>
         ${result.after || result.stages.length ? `<p class="planner-note">${result.after ? (result.before ? "更新现有周计划 · " : "新增周计划 · ") : ""}阶段新增 ${added} 条，覆盖 ${overwritten} 条</p>` : ""}
         ${protectedInfo}
-        ${result.fields.length ? `<dl class="import-fields">${result.fields.map(key =>
-          `<dt>${NAMES[key]}</dt><dd>${result.before ? `<small>原值 · ${h(describe(result.before[key]))}</small>` : ""}${h(describe(result.after[key]))}</dd>`).join("")}</dl>` : ""}
+        ${result.paths.length ? `<dl class="import-fields">${result.paths.map(path =>
+          `<dt>${h(labelFor(path))}</dt><dd>${result.before ? `<small>原值 · ${h(describeField(result.before, path))}</small>` : ""}${h(describeField(result.after, path))}</dd>`).join("")}</dl>` : ""}
         ${result.stages.length ? `<ul class="import-stages">${result.stages.map(({before,after}) =>
-          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${h(after.fromWeek)} 至 ${h(after.toWeek)}</small></li>`).join("")}</ul>` : ""}
+          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${h(QUOTA_LABELS[after.module] || WEEK_MODULES[after.module])} · ${h(after.fromWeek)} 至 ${h(after.toWeek)}</small></li>`).join("")}</ul>` : ""}
         ${result.templates.length ? `<h3>任务模板</h3><ul class="import-stages">${result.templates.map(({before, after}) =>
           `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${after.mode === "per-item"
             ? `${after.quantity} 个${h(after.itemName)} · 每项 ${after.steps.length} 步`
             : after.subtasks.map(({title, count}) => `${h(title)} × ${count}`).join("、")}</small></li>`).join("")}</ul>` : ""}`;
+      enterView(display);
     }
 
     function invalidate() {
@@ -173,7 +189,7 @@ export default {
         invalidate();
         message("正在读取示例…");
         try {
-          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=22`, import.meta.url));
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=26`, import.meta.url));
           if (!reply.ok) throw new Error("示例读取失败");
           const value = await reply.text();
           if (request !== exampleRequest || !page.isConnected) return;

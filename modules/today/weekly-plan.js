@@ -1,4 +1,4 @@
-import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, QUOTA_LABELS, shiftWeek, weekDraft, weekStart } from "../../core/week-plan.js?v=22";
+import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=26";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
@@ -34,12 +34,13 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
         <button type="button" data-week="${shiftWeek(key,1)}">下一周</button>
       </div>
       <p class="planner-note" id="week-range"></p>
+      <div class="week-module-plans" id="week-module-plans"></div>
       <div id="week-outline"></div>
     </section>
     <form id="week-form" class="planner-panel week-form">
       <div class="week-head"><h2>本周安排</h2><span id="week-clock" class="week-clock"></span></div>
       <p class="planner-note" id="week-local-changes"></p>
-      <label>本周主题<input id="week-focus" value="${h(edit.focus ?? initial.focus ?? "")}"></label>
+      <label>共用周主题<input id="week-focus" value="${h(edit.focus ?? initial.focus ?? "")}"></label>
       <label>本周上架目标（件）<input id="week-listing-target" type="number" min="1" max="${MAX_LISTING_TARGET}" step="1" placeholder="例如 10"></label>
       <p class="planner-note" id="week-listing-progress"></p>
       <div class="week-fields">
@@ -89,14 +90,23 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
     const quotas = Object.entries(plan.quotas || {}).map(([id,n]) => `${h(QUOTA_LABELS[id] || id)} ${h(n)} 次`);
     const shares = (plan.gameAllocations || []).map(({game,content,share}) => `<li>${h(game)} · ${h(content)} <strong>${h(share)}%</strong></li>`);
     el("week-summary").innerHTML = `<p class="planner-note">配额 · ${quotas.join("、") || "尚未设置"}</p>
-      ${plan.gameGoal ? `<p class="planner-note">游戏目标 · ${h(plan.gameGoal)}</p>` : ""}
       ${plan.gameBudgetMinutes !== undefined ? `<p class="planner-note">游戏计划 ${h(plan.gameBudgetMinutes)} 分钟</p>` : ""}
       ${shares.length ? `<ul class="week-shares">${shares.join("")}</ul>` : ""}`;
   }
   function paintReference() {
-    const { outline, suggestedQuotas } = weekDraft(ctx.doc, key);
-    const tips = Object.entries(suggestedQuotas || {}).map(([id,value]) => `${h(QUOTA_LABELS[id] || id)} ${h(value)} 次`);
-    el("week-outline").innerHTML = `${outline?.length ? `<h2>本周方向</h2><ol class="week-outline">${outline.map(line => `<li>${h(line)}</li>`).join("")}</ol>` : ""}
+    const plan = weekDraft(ctx.doc, key);
+    const { outline, suggestedQuotas } = plan;
+    el("week-module-plans").innerHTML = Object.entries(WEEK_MODULES).map(([id, label]) => {
+      const { goal, outline: directions } = moduleWeekPlan(plan, id);
+      return `<section aria-labelledby="week-module-${id}">
+        <h3 id="week-module-${id}">${label}</h3>
+        ${goal ? `<p class="planner-note">${h(goal)}</p>` : ""}
+        ${directions.length ? `<ol class="week-outline">${directions.map((line) => `<li>${h(line)}</li>`).join("")}</ol>` : ""}
+        ${!goal && !directions.length ? '<p class="planner-note">尚未设置本周目标。</p>' : ""}
+      </section>`;
+    }).join("");
+    const tips = Object.entries(suggestedQuotas || {}).map(([id,value]) => `${h(QUOTA_LABELS[id] || WEEK_MODULES[id] || id)} ${h(value)} 次`);
+    el("week-outline").innerHTML = `${outline?.length ? `<h2>共用周方向</h2><ol class="week-outline">${outline.map(line => `<li>${h(line)}</li>`).join("")}</ol>` : ""}
       ${tips.length ? `<details><summary>建议配额</summary><p class="planner-note">${tips.join("、")}</p></details>` : ""}`;
     const stages = applicableStages(ctx.doc, key);
     el("week-stages").innerHTML = stages.map((stage) => `<details class="week-stage"><summary>${h(stage.title)} <small>${stage.status === "active" ? "进行中" : "待开始"}</small></summary>

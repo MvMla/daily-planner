@@ -1,17 +1,18 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, normalize, save, todayKey } from "./storage.js?v=22";
-import { createSync } from "./sync.js?v=22";
-import { DEFAULT_HOME } from "./config.js?v=22";
-import today from "../modules/today/index.js?v=22";
-import account from "../modules/account/index.js?v=22";
-import game from "../modules/game/index.js?v=22";
-import inbox from "../modules/inbox/index.js?v=22";
-import progress from "../modules/progress/index.js?v=22";
-import planImport from "../modules/plan-import/index.js?v=22";
-import points from "../modules/points/index.js?v=22";
-import tickets from "../modules/tickets/index.js?v=22";
-import workshop from "../modules/workshop/index.js?v=22";
+import { load, normalize, save, todayKey } from "./storage.js?v=26";
+import { createSync } from "./sync.js?v=26";
+import { DEFAULT_HOME } from "./config.js?v=26";
+import { enterView } from "./motion.js?v=26";
+import today from "../modules/today/index.js?v=26";
+import account from "../modules/account/index.js?v=26";
+import game from "../modules/game/index.js?v=26";
+import inbox from "../modules/inbox/index.js?v=26";
+import progress from "../modules/progress/index.js?v=26";
+import planImport from "../modules/plan-import/index.js?v=26";
+import points from "../modules/points/index.js?v=26";
+import tickets from "../modules/tickets/index.js?v=26";
+import workshop from "../modules/workshop/index.js?v=26";
 
 const doc = load();
 const listeners = new Set();
@@ -57,7 +58,7 @@ const modules = { today, inbox, workshop, progress, points, tickets, game, accou
 const navLinks = new Map();
 const navEl = document.querySelector("#app-nav");
 for (const [id, module] of Object.entries(modules)) {
-  if (id === "plan-import") continue;
+  if (id === "plan-import" || id === "game") continue;
   const link = document.createElement("a");
   link.href = "#" + id;
   link.textContent = id === "account" ? "账号" : module.title;
@@ -136,9 +137,14 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   const view = document.querySelector("#view");
+  const switched = current !== null && current !== modules[id];
   view.innerHTML = "";
   current = modules[id];
   current.mount(view, ctx);
+  if (switched) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    enterView(view.firstElementChild);
+  }
 }
 
 window.addEventListener("hashchange", route);

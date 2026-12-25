@@ -1,15 +1,15 @@
 /* styles/app.css —— 全局变量与通用布局（模块私有样式放各自目录） */
 :root {
-  --bg: #f6f7f9;
+  --bg: #f4f6fa;
   --card: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --accent: #2f4f7f;
-  --accent-soft: #eef2f8;
-  --done: #9aa3ad;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --text: #182232;
+  --muted: #566276;
+  --line: #dce3ed;
+  --accent: #2058ab;
+  --accent-soft: #eaf1fc;
+  --done: #767f8d;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgb(21 36 62 / 4%), 0 6px 20px rgb(21 36 62 / 5%);
 }
 
 * {
@@ -26,24 +26,32 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
-  font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.6;
 }
 
 #app-nav {
-  max-width: 560px;
+  width: min(608px, calc(100% - 32px));
   margin: 20px auto 0;
-  padding: 0 16px;
+  padding: 5px;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 78%);
+  box-shadow: var(--shadow);
 }
 
 #app-nav a {
-  padding: 5px 8px;
+  min-height: 36px;
+  display: grid;
+  place-content: center;
+  flex: 1 0 auto;
+  padding: 6px 9px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 11px;
   color: var(--muted);
   font-size: 13px;
   text-decoration: none;
@@ -55,22 +63,22 @@ body {
 }
 
 #app-nav a[aria-current="page"] {
-  border-color: var(--line);
   color: var(--accent);
-  background: var(--card);
+  background: var(--accent-soft);
   font-weight: 600;
 }
 
 #view {
-  max-width: 560px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 14px 16px 64px;
 }
 
 .planner-page-title {
-  margin: 6px 0 12px;
-  color: var(--accent);
-  font-size: 22px;
+  margin: 6px 0 14px;
+  color: var(--text);
+  font-size: 27px;
+  line-height: 1.25;
 }
 
 .planner-panel {

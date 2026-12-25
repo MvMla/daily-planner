@@ -1,6 +1,6 @@
-import { weeklyLedger } from "../../core/ledger.js?v=22";
-import { weekOf } from "../../core/rules.js?v=22";
-import { watchTimer } from "../../core/timer-client.js?v=22";
+import { weeklyLedger } from "../../core/ledger.js?v=26";
+import { weekOf } from "../../core/rules.js?v=26";
+import { subscribeTimer } from "../../core/timer-client.js?v=26";
 
 let dispose;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -58,11 +58,11 @@ export default {
         <div><dt>备忘录</dt><dd>+${points.memo} 分</dd></div>
         <div><dt>学习</dt><dd>+${points.study} 分</dd></div>
         <div><dt>健身</dt><dd>+${points.fitness} 分</dd></div>
-        <div><dt>加做</dt><dd>+${points.extra} 分</dd></div>
+        <div><dt>支线任务</dt><dd>+${points.extra} 分</dd></div>
         <div><dt>本周任务累计</dt><dd>${points.taskTotal} 分</dd></div>`;
     }
 
-    const stopTimer = watchTimer((state) => {
+    const stopTimer = subscribeTimer((state) => {
       timerNode.innerHTML = state
         ? gamePoints(state)
         : '<p class="planner-note">连接本机计时器后，这里会显示可用积分和可换的周末加时。</p>';

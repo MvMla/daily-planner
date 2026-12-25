@@ -1,4 +1,5 @@
-import { checklistLines } from "../../core/task-templates.js?v=22";
+import { checklistLines } from "../../core/task-templates.js?v=26";
+import { confirmControl } from "../../core/motion.js?v=26";
 const DEFAULTS = ["调整往期广告", "回复客户消息"];
 const PREVIOUS_AD_STEPS = new Set(["创建今日广告", "创建本品广告"]);
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
@@ -19,7 +20,7 @@ function editToday(doc, date) {
   return (log.dailyMustDo ??= structuredClone(checklist(doc, date)));
 }
 
-export function mountDailyMustDo(root, ctx) {
+export function mountDailyMustDo(root, ctx, onSave) {
   root.innerHTML = `<div class="today-section-head">
       <h2 id="daily-must-do-title">每日必做任务</h2><span class="today-hint" id="must-do-count"></span>
     </div>
@@ -57,7 +58,9 @@ export function mountDailyMustDo(root, ctx) {
       day.done = day.done.filter((title) => title !== name);
       if (checked) day.done.push(name);
     });
-    list.querySelectorAll("input")[index]?.focus({ preventScroll: true });
+    const replacement = list.querySelectorAll("input")[index];
+    replacement?.focus({ preventScroll: true });
+    confirmControl(replacement);
   });
 
   form.addEventListener("input", () => { form.dataset.draft = "true"; });
@@ -73,6 +76,7 @@ export function mountDailyMustDo(root, ctx) {
       doc.dailyMustDoTemplate = items;
     });
     root.querySelector("#must-do-details").open = false;
+    onSave(form);
   });
 
   return render;

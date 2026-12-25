@@ -2,9 +2,10 @@
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
-import { mountTimerActions } from "./actions.js?v=22";
+import { mountTimerActions } from "./actions.js?v=26";
 
-import { TIMER_URL, watchTimer } from "../../core/timer-client.js?v=22";
+import { TIMER_URL, subscribeTimer } from "../../core/timer-client.js?v=26";
+import { animateMeter } from "../../core/motion.js?v=26";
 
 const FALLBACK_GAMES = [
   { id: "warframe", label: "Warframe（战甲）", short: "战甲" },
@@ -24,7 +25,7 @@ function fmtMin(m) {
 function template() {
   return `<section class="game">
     <header class="game-head">
-      <h1 class="game-title">游戏</h1>
+      <h1 class="game-title">游戏计时详情</h1>
       <nav class="game-nav" aria-label="游戏页导航">
         <button type="button" id="game-back" class="game-nav-btn" title="返回上一页">← 返回</button>
         <button type="button" id="game-home" class="game-nav-btn" title="回到主页">主页</button>
@@ -157,7 +158,10 @@ function render(root, state, isLive) {
   const status = state ? (isLive ? "实时连接" : "自动读取") : "正在重连计时器";
   if (chip.textContent !== status) chip.textContent = status;
   chip.dataset.status = state ? "on" : "off";
-  root.querySelector("#game-summary").innerHTML = state ? heroView(state) : offlineView();
+  const summary = root.querySelector("#game-summary");
+  const previousWidth = summary.querySelector(".game-bar-fill")?.style.width;
+  summary.innerHTML = state ? heroView(state) : offlineView();
+  animateMeter(summary.querySelector(".game-bar-fill"), previousWidth);
 
   const games = state ? Object.values(state.games) : FALLBACK_GAMES;
   const list = root.querySelector("#game-list");
@@ -196,17 +200,17 @@ function render(root, state, isLive) {
 
 export default {
   id: "game",
-  title: "游戏",
+  title: "游戏计时详情",
   mount(root, context) {
     root.innerHTML = template();
 
     root.querySelector("#game-back").addEventListener("click", context.nav.back);
     root.querySelector("#game-home").addEventListener("click", context.nav.home);
     const actions = mountTimerActions(root, TIMER_URL);
-    const stopTimer = watchTimer((state, isLive) => {
+    const stopTimer = subscribeTimer((state, isLive) => {
       render(root, state, isLive);
       actions.update(state);
-    }, { includeEvents: true });
+    });
     stopWatching = () => {
       stopTimer();
       actions.stop();
