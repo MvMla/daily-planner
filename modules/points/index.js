@@ -1,6 +1,6 @@
-import { weeklyLedger } from "../../core/ledger.js?v=16";
-import { weekOf } from "../../core/rules.js?v=16";
-import { watchTimer } from "../../core/timer-client.js?v=16";
+import { weeklyLedger } from "../../core/ledger.js?v=17";
+import { weekOf } from "../../core/rules.js?v=17";
+import { watchTimer } from "../../core/timer-client.js?v=17";
 
 let dispose;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

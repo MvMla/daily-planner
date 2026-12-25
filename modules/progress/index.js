@@ -1,5 +1,5 @@
-import { weeklyLedger } from "../../core/ledger.js?v=16";
-import { weekOf, weeklyProgress } from "../../core/rules.js?v=16";
+import { weeklyLedger } from "../../core/ledger.js?v=17";
+import { weekOf, weeklyProgress } from "../../core/rules.js?v=17";
 
 let unsubscribe;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

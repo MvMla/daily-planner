@@ -1,10 +1,10 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
   isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES,
-} from "../../core/rules.js?v=16";
-import { createTask } from "../../core/tasks.js?v=16";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=16";
-import { bindTaskSorting } from "./sort.js?v=16";
+} from "../../core/rules.js?v=17";
+import { createTask } from "../../core/tasks.js?v=17";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=17";
+import { bindTaskSorting } from "./sort.js?v=17";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };

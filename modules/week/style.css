@@ -1,0 +1,31 @@
+.week-head, .week-switch, .week-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.week-head, .week-switch { justify-content:space-between; }
+.week-head a, .week-switch a { color:var(--accent); font-size:13px; }
+.week-switch { margin-bottom:10px; }
+.week-switch label, .week-form label { display:grid; gap:4px; font-size:13px; min-width:0; }
+.week-form { display:grid; gap:10px; }
+.week-form input, .week-switch input, .week-form select, .week-form textarea {
+  width:100%; min-width:0; padding:7px 9px; color:var(--text); background:var(--card);
+  border:1px solid var(--line); border-radius:7px; font:inherit;
+}
+.week-form textarea { resize:vertical; }
+.week-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(70px,100px); gap:8px; }
+.week-actions button {
+  padding:6px 10px; border:1px solid var(--line); border-radius:7px; background:var(--card);
+  color:var(--accent); font:inherit; font-size:13px; cursor:pointer;
+}
+.week-actions button.week-primary { color:white; background:var(--accent); border-color:var(--accent); }
+.week-actions button:disabled { opacity:.5; cursor:default; }
+.week-clock { font-variant-numeric:tabular-nums; font-weight:600; color:var(--accent); }
+.week-feedback { margin:0; color:var(--accent); font-size:13px; }
+.week-feedback:empty { display:none; }
+.week-shares, .week-outline, .week-stage ul, .import-stages { padding-left:18px; margin:0 0 8px; font-size:13px; overflow-wrap:anywhere; }
+.week-shares strong { white-space:nowrap; }
+.week-stage { padding-block:5px; }
+.week-stage small, .import-stages small { color:var(--muted); }
+.week-form .import-checkbox:not([hidden]) { display:flex; align-items:center; }
+.import-checkbox input { width:auto; }
+.import-fields { margin:0; font-size:13px; overflow-wrap:anywhere; }
+.import-fields dt { font-weight:600; }
+.import-fields dd { margin:0 0 6px; }
+.import-fields small { display:block; color:var(--muted); }

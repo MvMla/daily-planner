@@ -1,4 +1,4 @@
-const VERSION = 16;
+const VERSION = 17;
 const PREFIX = "daily-planner-shell-";
 const CACHE = PREFIX + VERSION;
 const scope = self.registration.scope;
@@ -8,9 +8,12 @@ const files = [
   "styles/app.css",
   "core/main.js", "core/storage.js", "core/sync.js", "core/config.js",
   "core/rules.js", "core/ledger.js", "core/tasks.js", "core/timer-client.js",
+  "core/week-plan.js", "core/plan-parser.js",
   "modules/today/index.js", "modules/today/style.css", "modules/today/sort.js",
   "modules/inbox/index.js", "modules/inbox/style.css",
   "modules/progress/index.js", "modules/progress/style.css",
+  "modules/week/index.js", "modules/week/style.css", "modules/plan-import/index.js",
+  "plans/2026-W53-work.json", "plans/2026-W53-game.json",
   "modules/points/index.js", "modules/points/style.css",
   "modules/tickets/index.js", "modules/tickets/style.css",
   "modules/account/index.js", "modules/account/style.css",

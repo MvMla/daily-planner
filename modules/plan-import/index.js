@@ -1,0 +1,200 @@
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=17";
+import { QUOTA_LABELS } from "../../core/week-plan.js?v=17";
+
+const UNDO_KEY = "daily-planner:plan-import-undo";
+const UNDO_WINDOW = 24 * 60 * 60 * 1000;
+const NAMES = {
+  focus:"本周主题", outline:"本周方向", suggestedQuotas:"建议配额", quotas:"正式配额",
+  gameGoal:"游戏目标", gameBudgetMinutes:"游戏预算", gameAllocations:"游戏占比",
+};
+const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+}
+const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+function readUndo() {
+  try {
+    const entry = JSON.parse(localStorage.getItem(UNDO_KEY) || "null");
+    return entry?.change && Date.now() < entry.deadline ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+function stateMatches(change, doc) {
+  return (!change.after || same(doc.weekPlans?.[change.week] ?? null, change.after)) &&
+    change.stages.every(({after}) => same(doc.stages.find((stage) => stage.id === after.id) ?? null, after));
+}
+
+function writeStages(stages, changes, undo) {
+  const replacements = new Map(changes.map(({ before, after }) => [after.id, undo ? before : after]));
+  const current = stages.flatMap((stage) => {
+    if (!replacements.has(stage.id)) return [stage];
+    const next = replacements.get(stage.id);
+    replacements.delete(stage.id);
+    return next ? [next] : [];
+  });
+  return [...current, ...[...replacements.values()].filter(Boolean)];
+}
+
+function describe(value) {
+  if (Array.isArray(value)) return value.map((item) =>
+    typeof item === "string" ? item : `${item.game} · ${item.content} ${item.share}%`).join("；") || "空";
+  if (value && typeof value === "object") return Object.entries(value)
+    .map(([key, n]) => `${QUOTA_LABELS[key] || key} ${n} 次`).join("、") || "空";
+  return value === undefined || value === "" ? "空" : String(value);
+}
+
+export default {
+  id: "plan-import",
+  title: "规划导入",
+  mount(root, ctx) {
+    root.innerHTML = `<section>
+      <header class="week-head"><h1 class="planner-page-title">规划导入</h1><a id="import-week-link" href="#week">返回周排</a></header>
+      <form id="import-form" class="planner-panel week-form">
+        <label>规划块<textarea id="import-source" rows="10" maxlength="120000" required placeholder="粘贴 planner-plan JSON，支持版本 1 和 2"></textarea></label>
+        <div class="week-actions">
+          <button type="button" data-plan-file="work">载入示例工作计划</button>
+          <button type="button" data-plan-file="game">载入示例游戏计划</button>
+        </div>
+        <label id="import-include-label" class="import-checkbox" hidden><input id="import-include" type="checkbox">应用规划块附带的正式配额与游戏安排</label>
+        <div class="week-actions">
+          <button type="submit" class="week-primary">校验并预览</button>
+          <button type="button" id="import-confirm" disabled>确认导入</button>
+        </div>
+        <p class="week-feedback" id="import-status" role="status"></p>
+        <div id="import-preview"></div>
+      </form>
+      <section id="import-undo-panel" class="planner-panel" hidden>
+        <h2>最近一次导入</h2>
+        <p class="planner-note" id="import-undo-summary"></p>
+        <div class="week-actions"><button type="button" id="import-undo">撤销导入</button></div>
+      </section>
+    </section>`;
+    const el = (id) => root.querySelector("#" + id);
+    const page = root.querySelector("section");
+    const input = el("import-source"), opts = el("import-include"), confirm = el("import-confirm");
+    const display = el("import-preview");
+    let parsed, preview;
+    let exampleRequest = 0;
+    const message = (text) => { el("import-status").textContent = text; };
+
+    function showUndo() {
+      const entry = readUndo();
+      el("import-undo-panel").hidden = !entry;
+      if (entry) el("import-undo-summary").textContent =
+        `${entry.change.week} · 可撤销至 ${new Date(entry.deadline).toLocaleString()}`;
+    }
+    function renderPreview(clearMessage = true) {
+      preview = null;
+      confirm.disabled = true;
+      if (!parsed) { display.innerHTML = ""; return; }
+      const result = previewPlan(parsed, ctx.doc, { includeSettings: opts.checked });
+      if (clearMessage) message("");
+      el("import-week-link").href = "#week/" + parsed.week;
+      const protectedInfo = result.protectedFields.length
+        ? `<p class="planner-note">保留现有设置 · ${result.protectedFields.map((n) => NAMES[n]).join("、")}</p>` : "";
+      if (result.errors.length) {
+        display.innerHTML = protectedInfo + "<ul>" + result.errors.map((error) => `<li>${h(error)}</li>`).join("") + "</ul>";
+        return;
+      }
+      preview = result;
+      confirm.disabled = false;
+      const added = result.stages.filter(({before}) => !before).length;
+      const overwritten = result.stages.length - added;
+      display.innerHTML = `<h2>导入预览 · ${result.week}</h2>
+        <p class="planner-note">${result.after ? (result.before ? "更新现有周计划" : "新增周计划") : "仅导入阶段"} · 阶段新增 ${added} 条，覆盖 ${overwritten} 条</p>
+        ${protectedInfo}
+        ${result.fields.length ? `<dl class="import-fields">${result.fields.map(key =>
+          `<dt>${NAMES[key]}</dt><dd>${result.before ? `<small>原值 · ${h(describe(result.before[key]))}</small>` : ""}${h(describe(result.after[key]))}</dd>`).join("")}</dl>` : ""}
+        ${result.stages.length ? `<ul class="import-stages">${result.stages.map(({before,after}) =>
+          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${h(after.fromWeek)} 至 ${h(after.toWeek)}</small></li>`).join("")}</ul>` : ""}`;
+    }
+
+    function invalidate() {
+      parsed = preview = null;
+      opts.checked = false;
+      el("import-include-label").hidden = true;
+      confirm.disabled = true;
+      display.innerHTML = "";
+      message("");
+    }
+
+    input.addEventListener("input", () => { exampleRequest++; invalidate(); });
+    el("import-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      invalidate();
+      const result = parsePlan(input.value);
+      if (result.errors) {
+        message("校验未通过。");
+        display.innerHTML = "<ul>" + result.errors.map((error) => `<li>${h(error)}</li>`).join("") + "</ul>";
+        return;
+      }
+      parsed = result.plan;
+      el("import-include-label").hidden = parsed.version !== 2 ||
+        !["quotas","gameGoal","gameBudgetMinutes","gameAllocations"].some(key => Object.hasOwn(parsed.fields, key));
+      renderPreview();
+    });
+    opts.addEventListener("change", renderPreview);
+    for (const button of page.querySelectorAll("[data-plan-file]")) {
+      button.addEventListener("click", async () => {
+        const request = ++exampleRequest;
+        invalidate();
+        message("正在读取示例…");
+        try {
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=17`, import.meta.url));
+          if (!reply.ok) throw new Error("示例读取失败");
+          const value = await reply.text();
+          if (request !== exampleRequest || !page.isConnected) return;
+          input.value = value;
+          message("示例已载入，请校验预览。");
+        } catch {
+          if (request === exampleRequest && page.isConnected) message("暂时无法读取示例，可以直接粘贴规划块。");
+        }
+      });
+    }
+    confirm.addEventListener("click", () => {
+      if (!preview) return;
+      const next = previewPlan(parsed, ctx.doc, { includeSettings: opts.checked });
+      if (!same(next, preview)) { renderPreview(false); message("当前数据已变化，请核对新预览后再确认。"); return; }
+      try {
+        localStorage.setItem(UNDO_KEY, JSON.stringify({ change: next, deadline: Date.now() + UNDO_WINDOW }));
+        ctx.commit((doc) => {
+          if (next.after) doc.weekPlans[next.week] = next.after;
+          doc.stages = writeStages(doc.stages, next.stages, false);
+        });
+      } catch {
+        message("保存失败，请检查浏览器储存空间。");
+        return;
+      }
+      invalidate();
+      message(`${next.week} 已导入，24 小时内可撤销。`);
+      showUndo();
+    });
+    el("import-undo").addEventListener("click", () => {
+      const entry = readUndo();
+      if (!entry) { showUndo(); message("撤销期限已过。"); return; }
+      const { change } = entry;
+      if (!stateMatches(change, ctx.doc)) {
+        message("该周计划或阶段在导入后已有修改，无法安全撤销。");
+        return;
+      }
+      ctx.commit((doc) => {
+        if (change.after) {
+          if (change.before) doc.weekPlans[change.week] = change.before;
+          else delete doc.weekPlans[change.week];
+        }
+        doc.stages = writeStages(doc.stages, change.stages, true);
+      });
+      localStorage.removeItem(UNDO_KEY);
+      if (parsed) renderPreview();
+      showUndo();
+      message("已恢复为导入前的安排。");
+    });
+    showUndo();
+  },
+};

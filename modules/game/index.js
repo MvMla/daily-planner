@@ -2,9 +2,9 @@
 // 计时服务（game-timer）是独立小工具，地址默认 http://127.0.0.1:8765/；
 // 订阅计时服务的状态推送，连接暂不可用时自动读取状态。
 
-import { mountTimerActions } from "./actions.js?v=16";
+import { mountTimerActions } from "./actions.js?v=17";
 
-import { TIMER_URL, watchTimer } from "../../core/timer-client.js?v=16";
+import { TIMER_URL, watchTimer } from "../../core/timer-client.js?v=17";
 
 const FALLBACK_GAMES = [
   { id: "warframe", label: "Warframe（战甲）", short: "战甲" },

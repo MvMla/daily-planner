@@ -1,15 +1,17 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, normalize, save, todayKey } from "./storage.js?v=16";
-import { createSync } from "./sync.js?v=16";
-import { DEFAULT_HOME } from "./config.js?v=16";
-import today from "../modules/today/index.js?v=16";
-import account from "../modules/account/index.js?v=16";
-import game from "../modules/game/index.js?v=16";
-import inbox from "../modules/inbox/index.js?v=16";
-import progress from "../modules/progress/index.js?v=16";
-import points from "../modules/points/index.js?v=16";
-import tickets from "../modules/tickets/index.js?v=16";
+import { load, normalize, save, todayKey } from "./storage.js?v=17";
+import { createSync } from "./sync.js?v=17";
+import { DEFAULT_HOME } from "./config.js?v=17";
+import today from "../modules/today/index.js?v=17";
+import account from "../modules/account/index.js?v=17";
+import game from "../modules/game/index.js?v=17";
+import inbox from "../modules/inbox/index.js?v=17";
+import progress from "../modules/progress/index.js?v=17";
+import week from "../modules/week/index.js?v=17";
+import planImport from "../modules/plan-import/index.js?v=17";
+import points from "../modules/points/index.js?v=17";
+import tickets from "../modules/tickets/index.js?v=17";
 
 const doc = load();
 const listeners = new Set();
@@ -51,10 +53,11 @@ const sync = createSync({
 });
 ctx.sync = sync;
 
-const modules = { today, inbox, progress, points, tickets, game, account };
+const modules = { today, inbox, week, progress, points, tickets, game, account, "plan-import": planImport };
 const navLinks = new Map();
 const navEl = document.querySelector("#app-nav");
 for (const [id, module] of Object.entries(modules)) {
+  if (id === "plan-import") continue;
   const link = document.createElement("a");
   link.href = "#" + id;
   link.textContent = id === "account" ? "账号" : module.title;
