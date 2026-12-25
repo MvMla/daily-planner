@@ -1,4 +1,4 @@
-import { checklistLines } from "../../core/task-templates.js?v=21";
+import { checklistLines } from "../../core/task-templates.js?v=22";
 const DEFAULTS = ["调整往期广告", "回复客户消息"];
 const PREVIOUS_AD_STEPS = new Set(["创建今日广告", "创建本品广告"]);
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>

@@ -1,18 +1,18 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
   isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES, weekOf, weeklyProgress,
-} from "../../core/rules.js?v=21";
-import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=21";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=21";
-import { bindTaskSorting } from "./sort.js?v=21";
-import { listingView, pageCount } from "./listing-task.js?v=21";
-import { mountDailyMustDo } from "./daily-must-do.js?v=21";
-import { mountWeeklyPlan } from "./weekly-plan.js?v=21";
-import { applicableStages, weekStart } from "../../core/week-plan.js?v=21";
-import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=21";
-import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=21";
-import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=21";
-import { subtaskView } from "./subtasks.js?v=21";
+} from "../../core/rules.js?v=22";
+import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=22";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=22";
+import { bindTaskSorting } from "./sort.js?v=22";
+import { listingView, pageCount } from "./listing-task.js?v=22";
+import { mountDailyMustDo } from "./daily-must-do.js?v=22";
+import { mountWeeklyPlan } from "./weekly-plan.js?v=22";
+import { applicableStages, hasRecordedListings, listingProgress, weekStart } from "../../core/week-plan.js?v=22";
+import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=22";
+import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=22";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=22";
+import { subtaskView } from "./subtasks.js?v=22";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -313,7 +313,8 @@ export default {
       const index = ctx.doc.tasks.findIndex((task) => task.id === id && !task.extra);
       if (slot < 0 || index < 0) return;
       const task = ctx.doc.tasks[index];
-      const keepHistory = Object.entries(ctx.doc.dailyLogs).some(([day, record]) =>
+      const keepOutput = hasRecordedListings(task);
+      const keepHistory = keepOutput || Object.entries(ctx.doc.dailyLogs).some(([day, record]) =>
         day !== date && (record?.mit?.includes(id) ||
           record?.deferred?.some((entry) => entry.id === id) ||
           record?.interrupts?.some((entry) => entry.displacedTaskId === id)));
@@ -330,7 +331,7 @@ export default {
       dismissUndo();
       removed = { task, index, slot, date, next };
       el("today-feedback").hidden = true;
-      undo.querySelector("span").textContent = `已删除「${task.title}」`;
+      undo.querySelector("span").textContent = `已删除「${task.title}」${keepOutput ? " · 保留已确认的上架记录" : ""}`;
       undo.hidden = false;
       undoTimer = setTimeout(dismissUndo, 6000);
       undo.querySelector("button").focus({ preventScroll: true });
@@ -411,8 +412,13 @@ export default {
       const quotas = weeklyProgress(ctx.doc, date).filter(({ target }) => target > 0);
       const goal = quotas.reduce((sum, { target }) => sum + target, 0);
       const completed = quotas.reduce((sum, { done, target }) => sum + Math.min(done, target), 0);
-      el("weekly-entry-count").textContent = goal ? `本周配额 ${completed} / ${goal} 次` : "本周尚未设置配额";
-      el("weekly-entry-fill").style.width = goal ? `${100 * completed / goal}%` : "0%";
+      const listing = listingProgress(ctx.doc, weekOf(date).key);
+      el("weekly-entry-count").textContent = listing.target ? `本周上架 ${listing.done} / ${listing.target} 件`
+        : listing.done ? `本周已上架 ${listing.done} 件`
+          : goal ? `本周配额 ${completed} / ${goal} 次` : "本周尚未设置配额";
+      const percent = listing.target ? Math.min(100, 100 * listing.done / listing.target)
+        : !listing.done && goal ? 100 * completed / goal : 0;
+      el("weekly-entry-fill").style.width = `${percent}%`;
 
       if (!baseline.dataset.draft) {
         baseline.elements.sleepHours.value = log?.sleepHours ?? "";
@@ -722,7 +728,7 @@ export default {
       const step = Number(element.dataset.listingStep);
       const before = weeklyLedger(ctx.doc, date).taskTotal;
       const listing = structuredClone(task.listing);
-      if (!changeListing(listing, index, action, step, element.checked)) { render(); return; }
+      if (!changeListing(listing, index, action, step, element.checked, date)) { render(); return; }
       ctx.commit((doc) => {
         task.listing = listing;
         updateTaskCompletion(doc, task, date);

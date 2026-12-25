@@ -1,11 +1,12 @@
-import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=21";
-import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=21";
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=22";
+import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=22";
 
 const UNDO_KEY = "daily-planner:plan-import-undo";
 const UNDO_WINDOW = 24 * 60 * 60 * 1000;
 const NAMES = {
   focus:"本周主题", outline:"本周方向", suggestedQuotas:"建议配额", quotas:"正式配额",
   gameGoal:"游戏目标", gameBudgetMinutes:"游戏预算", gameAllocations:"游戏占比",
+  listingTarget:"上架目标（件）",
 };
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
 
@@ -172,7 +173,7 @@ export default {
         invalidate();
         message("正在读取示例…");
         try {
-          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=21`, import.meta.url));
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=22`, import.meta.url));
           if (!reply.ok) throw new Error("示例读取失败");
           const value = await reply.text();
           if (request !== exampleRequest || !page.isConnected) return;

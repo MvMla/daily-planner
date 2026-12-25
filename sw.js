@@ -1,4 +1,4 @@
-const VERSION = 21;
+const VERSION = 22;
 const PREFIX = "daily-planner-shell-";
 const CACHE = PREFIX + VERSION;
 const scope = self.registration.scope;

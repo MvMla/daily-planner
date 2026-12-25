@@ -21,12 +21,17 @@ function isItem(listing, index) {
   return Number.isSafeInteger(index) && index >= 1 && index <= listing.quantity;
 }
 
-export function publishedCount(listing) {
+export function confirmedListingItems(listing) {
   return Object.entries(listing.items).filter(([key, item]) =>
-    isItem(listing, Number(key)) && item.published && listingReady(listing, item)).length;
+    isItem(listing, Number(key)) && item.published && listingReady(listing, item))
+    .map(([, item]) => item);
 }
 
-export function changeListing(listing, index, action, step, checked) {
+export function publishedCount(listing) {
+  return confirmedListingItems(listing).length;
+}
+
+export function changeListing(listing, index, action, step, checked, date) {
   if (!isItem(listing, index)) return false;
   const item = listing.items[index] || { checks: [], published: false };
   if (action === "check") {
@@ -36,9 +41,11 @@ export function changeListing(listing, index, action, step, checked) {
   } else if (action === "publish") {
     if (item.published || !listingReady(listing, item)) return false;
     item.published = true;
+    item.publishedOn = date;
   } else if (action === "undo") {
     if (!item.published) return false;
     item.published = false;
+    delete item.publishedOn;
   } else return false;
   listing.items[index] = item;
   return true;

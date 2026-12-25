@@ -1,17 +1,20 @@
-import { applyWeekEdits, applicableStages, QUOTA_LABELS, shiftWeek, weekDraft, weekStart } from "../../core/week-plan.js?v=21";
+import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, QUOTA_LABELS, shiftWeek, weekDraft, weekStart } from "../../core/week-plan.js?v=22";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
 const draftKey = (key) => "daily-planner:week-draft:" + key;
 
 function loadDraft(key) {
+  const now = Date.now();
   try {
     const saved = JSON.parse(sessionStorage.getItem(draftKey(key)) || "null");
-    if (saved?.edits && Number.isFinite(saved.deadline)) return saved;
+    if (saved?.edits && Number.isFinite(saved.deadline)) {
+      return { edits: saved.edits, deadline: saved.deadline > now ? saved.deadline : now + LIMIT };
+    }
   } catch {
     // Start a new session if stored draft data cannot be read.
   }
-  return { deadline: Date.now() + LIMIT, edits: {} };
+  return { deadline: now + LIMIT, edits: {} };
 }
 
 export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
@@ -37,6 +40,8 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
       <div class="week-head"><h2>本周安排</h2><span id="week-clock" class="week-clock"></span></div>
       <p class="planner-note" id="week-local-changes"></p>
       <label>本周主题<input id="week-focus" value="${h(edit.focus ?? initial.focus ?? "")}"></label>
+      <label>本周上架目标（件）<input id="week-listing-target" type="number" min="1" max="${MAX_LISTING_TARGET}" step="1" placeholder="例如 10"></label>
+      <p class="planner-note" id="week-listing-progress"></p>
       <div class="week-fields">
         <label>调整一项配额<select id="week-quota">${Object.entries(QUOTA_LABELS)
           .map(([id,label]) => `<option value="${id}" ${id === edit.quota?.field ? "selected" : ""}>${label}</option>`).join("")}</select></label>
@@ -62,6 +67,8 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
   const el = (id) => root.querySelector("#" + id);
   const form = el("week-form"), quota = el("week-quota"), count = el("week-count");
   const game = el("week-game"), share = el("week-share"), focus = el("week-focus");
+  const listingTarget = el("week-listing-target");
+  listingTarget.value = (Object.hasOwn(edit, "listingTarget") ? edit.listingTarget : initial.listingTarget) ?? "";
   const allocations = initial.gameAllocations || [];
   game.innerHTML = allocations.map(({game,content}, index) => `<option value="${index}" ${index === initialShare ? "selected" : ""}>${h(game)} · ${h(content)}</option>`).join("");
   game.disabled = share.disabled = allocations.length < 2;
@@ -75,7 +82,10 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
   function message(value) { el("week-feedback").textContent = value; }
   function paintSummary() {
     const plan = applyWeekEdits(weekDraft(ctx.doc, key), edit);
-    el("week-local-changes").textContent = `已改 ${Object.keys(edit).length} / 3 处 · ${ctx.doc.weekPlans?.[key] ? "已有本周计划" : "草稿沿用上周"}`;
+    el("week-local-changes").textContent = `已改 ${Object.keys(edit).length} / 4 处 · ${ctx.doc.weekPlans?.[key] ? "已有本周计划" : "草稿沿用上周"}`;
+    const { done } = listingProgress(ctx.doc, key);
+    el("week-listing-progress").textContent = plan.listingTarget
+      ? `已上架 ${done} / ${plan.listingTarget} 件` : `已上架 ${done} 件 · 可填目标件数`;
     const quotas = Object.entries(plan.quotas || {}).map(([id,n]) => `${h(QUOTA_LABELS[id] || id)} ${h(n)} 次`);
     const shares = (plan.gameAllocations || []).map(({game,content,share}) => `<li>${h(game)} · ${h(content)} <strong>${h(share)}%</strong></li>`);
     el("week-summary").innerHTML = `<p class="planner-note">配额 · ${quotas.join("、") || "尚未设置"}</p>
@@ -107,6 +117,13 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
   function changed() { persist(); paintSummary(); message(""); }
   focus.addEventListener("input", () => {
     if (focus.value === (initial.focus ?? "")) delete edit.focus; else edit.focus = focus.value;
+    changed();
+  });
+  listingTarget.addEventListener("input", () => {
+    if (!listingTarget.validity.valid) return;
+    const target = listingTarget.value === "" ? null : listingTarget.valueAsNumber;
+    if (target === (initial.listingTarget ?? null)) delete edit.listingTarget;
+    else edit.listingTarget = target;
     changed();
   });
   quota.addEventListener("change", quotaValue);
@@ -157,7 +174,10 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
   function tick() {
     const left = Math.max(0, Math.ceil((draft.deadline - Date.now()) / 1000));
     el("week-clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2,"0")}`;
-    if (!left) { clearInterval(timer); save(); }
+    if (!left) {
+      clearInterval(timer);
+      if (Object.keys(edit).length && form.checkValidity()) save();
+    }
   }
   quotaValue(); shareValue(); paintReference(); persist();
   const off = ctx.on(paintReference);

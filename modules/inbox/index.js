@@ -1,5 +1,6 @@
-import { createMemo } from "../../core/tasks.js?v=21";
-import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=21";
+import { createMemo } from "../../core/tasks.js?v=22";
+import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=22";
+import { hasRecordedListings } from "../../core/week-plan.js?v=22";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -71,11 +72,14 @@ export default {
       if (!button) return;
       const index = ctx.doc.tasks.findIndex((task) => task.id === button.dataset.delete && canDelete(task, ctx.todayKey()));
       if (index < 0) return;
+      const task = ctx.doc.tasks[index];
+      const keepOutput = hasRecordedListings(task);
       ctx.commit((doc) => {
-        const [task] = doc.tasks.splice(index, 1);
+        if (keepOutput) doc.tasks[index] = { ...task, status: "dropped", scheduledOn: null };
+        else doc.tasks.splice(index, 1);
         removed = { task, index };
       });
-      toast.querySelector("span").textContent = `已删除「${removed.task.title}」`;
+      toast.querySelector("span").textContent = `已删除「${task.title}」${keepOutput ? " · 保留已确认的上架记录" : ""}`;
       toast.hidden = false;
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => {
@@ -87,7 +91,9 @@ export default {
       if (!removed) return;
       const { task, index } = removed;
       ctx.commit((doc) => {
-        if (!doc.tasks.some((entry) => entry.id === task.id)) doc.tasks.splice(index, 0, task);
+        const existing = doc.tasks.findIndex((entry) => entry.id === task.id);
+        if (existing < 0) doc.tasks.splice(index, 0, task);
+        else if (doc.tasks[existing].status === "dropped") doc.tasks[existing] = task;
       });
       clearTimeout(undoTimer);
       toast.hidden = true;

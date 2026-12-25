@@ -1,5 +1,6 @@
-import { weeklyLedger } from "../../core/ledger.js?v=21";
-import { weekOf, weeklyProgress } from "../../core/rules.js?v=21";
+import { weeklyLedger } from "../../core/ledger.js?v=22";
+import { weekOf, weeklyProgress } from "../../core/rules.js?v=22";
+import { listingProgress } from "../../core/week-plan.js?v=22";
 
 let unsubscribe;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -23,12 +24,19 @@ export default {
       const date = ctx.todayKey();
       const week = weekOf(date);
       const quotas = weeklyProgress(ctx.doc, date);
+      const listing = listingProgress(ctx.doc, week.key);
       const { interrupts } = weeklyLedger(ctx.doc, date);
       const focus = ctx.doc.weekPlans?.[week.key]?.focus;
       root.innerHTML = `<section>
         <h1 class="planner-page-title">每周进度</h1>
         <p class="planner-note">${week.start} 至 ${week.end}</p>
         ${focus ? `<p class="planner-note">本周主题 · ${escape(focus)}</p>` : ""}
+        <section class="planner-panel" aria-labelledby="weekly-listing-heading">
+          <div class="week-head">
+            <h2 id="weekly-listing-heading">本周商品上架</h2><a href="#today/weekly/${week.key}">设置目标</a>
+          </div>
+          <p class="progress-summary">已上架 ${listing.done}${listing.target ? ` / ${listing.target}` : ""} 件</p>
+        </section>
         <section class="planner-panel" aria-labelledby="weekly-quota-heading">
           <h2 id="weekly-quota-heading">本周配额</h2>
           <ul class="progress-quotas">${quotas.map(quotaRow).join("")}</ul>

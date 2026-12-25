@@ -1,7 +1,29 @@
-import { weekOf } from "./rules.js?v=21";
+import { weekOf } from "./rules.js?v=22";
+import { confirmedListingItems } from "./task-completion.js?v=22";
 
 const DAY = 86400000;
 export const QUOTA_LABELS = { work: "工作", study: "学习", fitness: "健身", social: "人际" };
+export const MAX_LISTING_TARGET = 9999;
+const isDay = (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
+
+function recordedListings(task) {
+  const listing = task.listing;
+  if (!listing || task.module !== "work" || (listing.itemName ?? "商品") !== "商品" ||
+      (listing.action ?? "上架") !== "上架") return [];
+  return confirmedListingItems(listing).filter(({ publishedOn }) => isDay(publishedOn));
+}
+
+export function hasRecordedListings(task) {
+  return recordedListings(task).length > 0;
+}
+
+export function listingProgress(doc, key) {
+  const start = weekStart(key);
+  const nextMonday = start && new Date(Date.parse(start + "T00:00:00Z") + 7 * DAY).toISOString().slice(0, 10);
+  const done = nextMonday ? (doc.tasks || []).reduce((count, task) => count +
+    recordedListings(task).filter(({ publishedOn }) => publishedOn >= start && publishedOn < nextMonday).length, 0) : 0;
+  return { done, target: doc.weekPlans?.[key]?.listingTarget ?? null };
+}
 
 export function weekStart(key) {
   if (typeof key !== "string" || !/^\d{4}-W\d{2}$/.test(key)) return null;
@@ -29,6 +51,7 @@ export function weekDraft(doc, key, inherit = false) {
   delete plan.outline;
   delete plan.suggestedQuotas;
   delete plan.penaltyPoints;
+  if (!inherit) delete plan.listingTarget;
   return { ...plan, week: key };
 }
 
@@ -54,6 +77,8 @@ export function rebalanceShares(allocations, index, share) {
 export function applyWeekEdits(base, edits) {
   const plan = { ...base };
   if (edits.focus !== undefined) plan.focus = edits.focus;
+  if (edits.listingTarget === null) delete plan.listingTarget;
+  else if (edits.listingTarget !== undefined) plan.listingTarget = edits.listingTarget;
   if (edits.quota) plan.quotas = { ...base.quotas, [edits.quota.field]: edits.quota.value };
   if (edits.share) {
     const index = (base.gameAllocations || []).findIndex(({ game, content }) =>

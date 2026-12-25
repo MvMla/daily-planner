@@ -1,5 +1,5 @@
-import { capacity, dailyResult, plannedTasks, TASK_MODULES } from "./rules.js?v=21";
-import { isTaskComplete } from "./task-completion.js?v=21";
+import { capacity, dailyResult, plannedTasks, TASK_MODULES } from "./rules.js?v=22";
+import { isTaskComplete } from "./task-completion.js?v=22";
 
 function taskId() {
   const suffix = crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(1))[0].toString(36);

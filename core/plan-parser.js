@@ -1,5 +1,5 @@
-import { weekDraft, weekStart, QUOTA_LABELS } from "./week-plan.js?v=21";
-import { parseTaskTemplate } from "./task-templates.js?v=21";
+import { weekDraft, weekStart, MAX_LISTING_TARGET, QUOTA_LABELS } from "./week-plan.js?v=22";
+import { parseTaskTemplate } from "./task-templates.js?v=22";
 
 const MODULES = [...Object.keys(QUOTA_LABELS), "game"];
 const CONTROLLED = ["quotas", "gameGoal", "gameBudgetMinutes", "gameAllocations"];
@@ -109,6 +109,11 @@ export function parsePlan(input) {
       if (!MODULES.includes(key) || !integer(val, 0, 14)) errors.push(`weekPlan.quotas.${key} 须为有效模块的 0 至 14 整数。`);
       else plan.quotas[key] = val;
     }
+  }
+  if (fields.listingTarget !== undefined) {
+    if (version !== 2 || !integer(fields.listingTarget, 1, MAX_LISTING_TARGET)) {
+      errors.push(`weekPlan.listingTarget 需要 version 2，且须为 1 至 ${MAX_LISTING_TARGET} 的整数。`);
+    } else plan.listingTarget = fields.listingTarget;
   }
   if (fields.gameBudgetMinutes !== undefined) {
     if (!integer(fields.gameBudgetMinutes, 0, 1680)) errors.push("weekPlan.gameBudgetMinutes 须为 0 至 1680 的整数。");

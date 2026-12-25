@@ -1,4 +1,4 @@
-import { listingReady, publishedCount } from "../../core/task-completion.js?v=21";
+import { listingReady, publishedCount } from "../../core/task-completion.js?v=22";
 
 const PER_PAGE = 3;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
@@ -19,8 +19,9 @@ export function listingView(listing, currentPage = 0) {
     const index = start + localIndex;
     const item = listing.items[index];
     const published = Boolean(item?.published && listingReady(listing, item));
+    const confirmationDate = published && item.publishedOn ? ` · ${h(item.publishedOn)}` : "";
     return `<section class="listing-item" data-listing-item="${index}" aria-label="第 ${index} 个${itemName}">
-      <header><strong>第 ${index} 个${itemName}</strong><small>${published ? "已" + action : listingReady(listing, item) ? "准备已完成" : "等待准备"}</small></header>
+      <header><strong>第 ${index} 个${itemName}</strong><small>${published ? "已" + action + confirmationDate : listingReady(listing, item) ? "准备已完成" : "等待准备"}</small></header>
       ${listing.steps.map((label, n) =>
         `<label><input type="checkbox" data-listing-step="${n}" ${item?.checks.includes(n) ? "checked" : ""} ${published ? "disabled" : ""}>
           ${h(label)}</label>`).join("")}
