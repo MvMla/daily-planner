@@ -1,5 +1,5 @@
-import { subscribeTimer } from "../../core/timer-client.js?v=30";
-import { confirmControl, enterView } from "../../core/motion.js?v=30";
+import { subscribeTimer } from "../../core/timer-client.js?v=31";
+import { confirmControl, enterView } from "../../core/motion.js?v=31";
 
 const MODE_KEY = "daily-planner:dashboard-mode";
 const MODES = { work: "WORK", game: "GAME", rest: "ECO" };

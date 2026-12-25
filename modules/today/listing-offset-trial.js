@@ -1,4 +1,4 @@
-import { listingOffsetTrial, trialStages } from "../../core/listing-offset.js?v=30";
+import { listingOffsetTrial, trialStages } from "../../core/listing-offset.js?v=31";
 
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

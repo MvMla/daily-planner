@@ -47,3 +47,53 @@
   margin: 8px 0 2px;
   font-size: 13px;
 }
+
+.progress-week-nav,
+.progress-review-form > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-week-nav {
+  justify-content: space-between;
+  margin: 0 0 14px;
+}
+
+.progress-week-nav p {
+  margin: 0;
+}
+
+.progress-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.progress-metrics dt,
+.progress-review-form label {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.progress-metrics dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
+
+.progress-budget {
+  margin: 12px 0 0;
+}
+
+.progress-review-form {
+  display: grid;
+  gap: 8px;
+}
+
+.progress-review-form textarea {
+  width: 100%;
+  max-width: 100%;
+  resize: vertical;
+}

@@ -1,6 +1,6 @@
-import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=30";
-import { moduleWeekPlan, QUOTA_LABELS, WEEK_MODULES, weekStart } from "../../core/week-plan.js?v=30";
-import { enterView } from "../../core/motion.js?v=30";
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=31";
+import { moduleWeekPlan, QUOTA_LABELS, WEEK_MODULES, weekStart } from "../../core/week-plan.js?v=31";
+import { enterView } from "../../core/motion.js?v=31";
 
 const UNDO_KEY = "daily-planner:plan-import-undo";
 const UNDO_WINDOW = 24 * 60 * 60 * 1000;
@@ -189,7 +189,7 @@ export default {
         invalidate();
         message("正在读取示例…");
         try {
-          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=30`, import.meta.url));
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=31`, import.meta.url));
           if (!reply.ok) throw new Error("示例读取失败");
           const value = await reply.text();
           if (request !== exampleRequest || !page.isConnected) return;

@@ -1,4 +1,4 @@
-import { publishedCount } from "../../core/task-completion.js?v=30";
+import { publishedCount } from "../../core/task-completion.js?v=31";
 
 const STATUSES = { today: "今日进行中", done: "已完成", inbox: "待安排", planned: "已顺延", dropped: "已删除" };
 const escape = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>

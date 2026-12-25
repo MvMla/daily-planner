@@ -1,4 +1,4 @@
-import { TASK_MODULES } from "./rules.js?v=30";
+import { TASK_MODULES } from "./rules.js?v=31";
 
 const isText = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 const isInteger = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;

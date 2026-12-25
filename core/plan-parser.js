@@ -1,5 +1,5 @@
-import { weekDraft, weekStart, MAX_LISTING_TARGET, QUOTA_LABELS, WEEK_MODULES } from "./week-plan.js?v=30";
-import { parseTaskTemplate } from "./task-templates.js?v=30";
+import { weekDraft, weekStart, MAX_LISTING_TARGET, QUOTA_LABELS, WEEK_MODULES } from "./week-plan.js?v=31";
+import { parseTaskTemplate } from "./task-templates.js?v=31";
 
 const MODULES = [...Object.keys(QUOTA_LABELS), "game"];
 const CONTROLLED = ["quotas", "gameGoal", "gameBudgetMinutes", "gameAllocations"];

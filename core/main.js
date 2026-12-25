@@ -1,22 +1,22 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { KEY, load, normalize, save, todayKey } from "./storage.js?v=30";
-import { createSync } from "./sync.js?v=30";
-import { DEFAULT_HOME } from "./config.js?v=30";
-import { enterView } from "./motion.js?v=30";
-import { createGameArchive } from "./game-history.js?v=30";
-import { redeemWorkCard } from "./shop.js?v=30";
-import today from "../modules/today/index.js?v=30";
-import account from "../modules/account/index.js?v=30";
-import game from "../modules/game/index.js?v=30";
-import inbox from "../modules/inbox/index.js?v=30";
-import progress from "../modules/progress/index.js?v=30";
-import planImport from "../modules/plan-import/index.js?v=30";
-import points from "../modules/points/index.js?v=30";
-import tickets from "../modules/tickets/index.js?v=30";
-import workshop from "../modules/workshop/index.js?v=30";
-import shop from "../modules/shop/index.js?v=30";
-import coupons from "../modules/shop/coupons.js?v=30";
+import { KEY, load, normalize, save, todayKey } from "./storage.js?v=31";
+import { createSync } from "./sync.js?v=31";
+import { DEFAULT_HOME } from "./config.js?v=31";
+import { enterView } from "./motion.js?v=31";
+import { createGameArchive } from "./game-history.js?v=31";
+import { redeemWorkCard } from "./shop.js?v=31";
+import today from "../modules/today/index.js?v=31";
+import account from "../modules/account/index.js?v=31";
+import game from "../modules/game/index.js?v=31";
+import inbox from "../modules/inbox/index.js?v=31";
+import progress from "../modules/progress/index.js?v=31";
+import planImport from "../modules/plan-import/index.js?v=31";
+import points from "../modules/points/index.js?v=31";
+import tickets from "../modules/tickets/index.js?v=31";
+import workshop from "../modules/workshop/index.js?v=31";
+import shop from "../modules/shop/index.js?v=31";
+import coupons from "../modules/shop/coupons.js?v=31";
 
 const doc = load();
 const listeners = new Set();

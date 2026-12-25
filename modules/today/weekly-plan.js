@@ -1,5 +1,5 @@
-import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=30";
-import { mountListingOffsetTrial } from "./listing-offset-trial.js?v=30";
+import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=31";
+import { mountListingOffsetTrial } from "./listing-offset-trial.js?v=31";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));

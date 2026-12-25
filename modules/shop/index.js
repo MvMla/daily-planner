@@ -1,8 +1,8 @@
-import { couponWallet, shopReceipts, WORK_CARD } from "../../core/shop.js?v=30";
-import { weeklyLedger } from "../../core/ledger.js?v=30";
-import { gameWeekFor } from "../../core/game-history.js?v=30";
-import { subscribeTimer } from "../../core/timer-client.js?v=30";
-import { enterView } from "../../core/motion.js?v=30";
+import { couponWallet, shopReceipts, WORK_CARD } from "../../core/shop.js?v=31";
+import { weeklyLedger } from "../../core/ledger.js?v=31";
+import { gameWeekFor } from "../../core/game-history.js?v=31";
+import { subscribeTimer } from "../../core/timer-client.js?v=31";
+import { enterView } from "../../core/motion.js?v=31";
 
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

@@ -1,4 +1,4 @@
-import { enterView } from "../../core/motion.js?v=30";
+import { enterView } from "../../core/motion.js?v=31";
 
 export function mountSubtaskEditor(fieldset) {
   fieldset.innerHTML = `<legend>小任务</legend>

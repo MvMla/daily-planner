@@ -1,4 +1,4 @@
-import { couponWallet } from "../../core/shop.js?v=30";
+import { couponWallet } from "../../core/shop.js?v=31";
 
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

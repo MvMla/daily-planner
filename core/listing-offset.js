@@ -1,4 +1,4 @@
-import { isProductListing, recordedListings, weekStart } from "./week-plan.js?v=30";
+import { isProductListing, recordedListings, weekStart } from "./week-plan.js?v=31";
 
 const DAY = 86400000;
 const SAMPLE_RULE = { dailyBase: 2, perExtra: 1, cap: 6, redeem: 1 };

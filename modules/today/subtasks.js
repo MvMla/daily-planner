@@ -1,4 +1,4 @@
-import { subtasksFor } from "../../core/task-completion.js?v=30";
+import { subtasksFor } from "../../core/task-completion.js?v=31";
 
 const h = (text) => String(text ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
