@@ -1,4 +1,5 @@
-import { weekDraft, weekStart, QUOTA_LABELS } from "./week-plan.js?v=18";
+import { weekDraft, weekStart, QUOTA_LABELS } from "./week-plan.js?v=21";
+import { parseTaskTemplate } from "./task-templates.js?v=21";
 
 const MODULES = [...Object.keys(QUOTA_LABELS), "game"];
 const CONTROLLED = ["quotas", "gameGoal", "gameBudgetMinutes", "gameAllocations"];
@@ -67,6 +68,25 @@ export function parsePlan(input) {
     }
   }
 
+  const templates = [];
+  if (raw.taskTemplates !== undefined) {
+    if (version !== 2 || !Array.isArray(raw.taskTemplates)) {
+      errors.push("taskTemplates 须为数组，且需要 version 2。");
+    } else {
+      const ids = new Set();
+      for (const [index, entry] of raw.taskTemplates.entries()) {
+        const path = `taskTemplates[${index + 1}]`;
+        const { template, errors: issues } = parseTaskTemplate(entry, path);
+        if (issues) errors.push(...issues);
+        else if (ids.has(template.id)) errors.push(`${path} 的 id 重复。`);
+        else {
+          ids.add(template.id);
+          templates.push(template);
+        }
+      }
+    }
+  }
+
   const plan = {};
   if (raw.weekPlan !== undefined && !isObject(raw.weekPlan)) errors.push("weekPlan 必须是对象。");
   const fields = isObject(raw.weekPlan) ? { ...raw.weekPlan } : {};
@@ -126,8 +146,8 @@ export function parsePlan(input) {
         .filter(([key, val]) => MODULES.includes(key) && integer(val, 0, 14)));
     }
   }
-  if (!stages.length && !Object.keys(plan).length) errors.push("请至少提供一条阶段或一项周计划内容。");
-  return errors.length ? { errors } : { plan: { version, week, stages, fields: plan } };
+  if (!stages.length && !templates.length && !Object.keys(plan).length) errors.push("请至少提供阶段、任务模板或周计划内容。");
+  return errors.length ? { errors } : { plan: { version, week, stages, templates, fields: plan } };
 }
 
 function overlapErrors(stages, affected) {
@@ -157,12 +177,15 @@ export function previewPlan(plan, doc, { includeSettings = false } = {}) {
   const incoming = new Map(stages.map(({ after }) => [after.id, after]));
   const merged = [...(doc.stages || []).filter(({ id }) => !incoming.has(id)), ...incoming.values()];
   const errors = overlapErrors(merged, new Set(stages.map(({ after }) => after.module)));
+  const templates = (plan.templates || []).map((after) => ({
+    before: (doc.taskTemplates || []).find(({ id }) => id === after.id) ?? null, after,
+  }));
   const fields = { ...plan.fields };
   const protectedFields = plan.version === 2 && !includeSettings ? CONTROLLED.filter((key) => Object.hasOwn(fields, key)) : [];
   for (const key of protectedFields) delete fields[key];
   const next = Object.keys(fields).length
     ? { ...weekDraft(doc, plan.week), ...fields }
     : null;
-  if (!next && !stages.length) errors.push("没有可以导入的内容。若要应用附带的配额或游戏安排，请明确选择。");
-  return { errors, week: plan.week, stages, before: old, after: next, fields: Object.keys(fields), protectedFields };
+  if (!next && !stages.length && !templates.length) errors.push("没有可以导入的内容。若要应用附带的配额或游戏安排，请明确选择。");
+  return { errors, week: plan.week, stages, templates, before: old, after: next, fields: Object.keys(fields), protectedFields };
 }

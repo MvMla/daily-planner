@@ -1,6 +1,6 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=18";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=21";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
@@ -29,6 +29,7 @@ export function createSync({ getDoc, replaceDoc }) {
   let remoteConflict = null;
   let timer = null;
   let queue = Promise.resolve();
+  let localVersion = 0;
 
   let meta = readMeta();
 
@@ -66,7 +67,12 @@ export function createSync({ getDoc, replaceDoc }) {
     return (
       (d.tasks && d.tasks.length > 0) ||
       (d.stages && d.stages.length > 0) ||
-      Object.keys(d.dailyLogs || {}).length > 0
+      d.taskTemplates?.length > 0 ||
+      d.timeTickets?.length > 0 ||
+      Array.isArray(d.dailyMustDoTemplate) ||
+      Object.keys(d.dailyLogs || {}).length > 0 ||
+      Object.keys(d.weekPlans || {}).length > 0 ||
+      Object.keys(d.weekReviews || {}).length > 0
     );
   }
 
@@ -83,8 +89,10 @@ export function createSync({ getDoc, replaceDoc }) {
   async function insertRow(rev) {
     const { error } = await client
       .from(TABLE)
-      .upsert({ owner_id: uid(), doc: getDoc(), rev, updated_at: new Date().toISOString() });
+      .insert({ owner_id: uid(), doc: getDoc(), rev, updated_at: new Date().toISOString() });
+    if (error?.code === "23505") return false;
     if (error) throw error;
+    return true;
   }
 
   async function updateRow(rev, guardRev) {
@@ -107,21 +115,33 @@ export function createSync({ getDoc, replaceDoc }) {
     remoteConflict = null;
   }
 
+  function recordWrite(rev, sentVersion) {
+    meta.rev = rev;
+    meta.dirty = localVersion !== sentVersion;
+    meta.updatedAt = Date.now();
+    writeMeta();
+    remoteConflict = null;
+    setStatus(meta.dirty ? "pending" : "idle");
+  }
+
+  async function showConflict() {
+    remoteConflict = await fetchRow();
+    setStatus("conflict");
+  }
+
   async function pull() {
     if (!configured || !session) return setStatus(configured ? "anon" : "local");
     if (!navigator.onLine) return setStatus("offline");
+    lastError = "";
     setStatus("syncing");
     try {
       const remote = await fetchRow();
 
       if (!remote) {
         const rev = Math.max(meta.rev, 0) + 1;
-        await insertRow(rev);
-        meta.rev = rev;
-        meta.dirty = false;
-        meta.updatedAt = Date.now();
-        writeMeta();
-        return setStatus("idle");
+        const sentVersion = localVersion;
+        if (!await insertRow(rev)) return await showConflict();
+        return recordWrite(rev, sentVersion);
       }
 
       if (remote.rev > meta.rev) {
@@ -136,16 +156,9 @@ export function createSync({ getDoc, replaceDoc }) {
 
       if (meta.dirty || remote.rev < meta.rev) {
         const rev = Math.max(remote.rev, meta.rev) + 1;
-        const ok = await updateRow(rev, remote.rev);
-        if (!ok) {
-          remoteConflict = await fetchRow();
-          return setStatus("conflict");
-        }
-        meta.rev = rev;
-        meta.dirty = false;
-        meta.updatedAt = Date.now();
-        writeMeta();
-        return setStatus("idle");
+        const sentVersion = localVersion;
+        if (!await updateRow(rev, remote.rev)) return await showConflict();
+        return recordWrite(rev, sentVersion);
       }
 
       meta.updatedAt = Date.now();
@@ -160,20 +173,20 @@ export function createSync({ getDoc, replaceDoc }) {
     }
   }
 
+  function enqueue(operation) {
+    const next = queue.then(operation);
+    queue = next.catch(() => {});
+    return next;
+  }
+
   function flush() {
     if (!configured || !session) return Promise.resolve();
-    queue = queue
-      .then(async () => {
-        if (!meta.dirty) return;
-        await pull();
-      })
-      .catch(() => {});
-    return queue;
+    return enqueue(() => meta.dirty ? pull() : undefined);
   }
 
   function localChanged() {
+    localVersion++;
     meta.dirty = true;
-    meta.updatedAt = Date.now();
     writeMeta();
     if (!configured || !session) return;
     setStatus("pending");
@@ -189,7 +202,7 @@ export function createSync({ getDoc, replaceDoc }) {
     if (error) throw error;
     session = data.session;
     setStatus("idle");
-    await pull();
+    await enqueue(pull);
   }
 
   async function signUp(email, password) {
@@ -203,7 +216,7 @@ export function createSync({ getDoc, replaceDoc }) {
     session = data.session || null;
     if (session) {
       setStatus("idle");
-      await pull();
+      await enqueue(pull);
     }
     return { needsConfirm: !session };
   }
@@ -219,7 +232,7 @@ export function createSync({ getDoc, replaceDoc }) {
   }
 
   async function syncNow() {
-    if (session) await pull();
+    if (session) await enqueue(pull);
   }
 
   async function resolve(choice) {
@@ -232,21 +245,10 @@ export function createSync({ getDoc, replaceDoc }) {
         return setStatus("idle");
       }
       const rev = (base ? base.rev : meta.rev) + 1;
-      if (base) {
-        const ok = await updateRow(rev, base.rev);
-        if (!ok) {
-          remoteConflict = await fetchRow();
-          return setStatus("conflict");
-        }
-      } else {
-        await insertRow(rev);
-      }
-      meta.rev = rev;
-      meta.dirty = false;
-      meta.updatedAt = Date.now();
-      writeMeta();
-      remoteConflict = null;
-      setStatus("idle");
+      const sentVersion = localVersion;
+      const written = base ? await updateRow(rev, base.rev) : await insertRow(rev);
+      if (!written) return await showConflict();
+      recordWrite(rev, sentVersion);
     } catch (e) {
       lastError = String((e && e.message) || e);
       setStatus("error");
@@ -289,7 +291,7 @@ export function createSync({ getDoc, replaceDoc }) {
             setStatus("anon");
           } else if (s && s.user && !session) {
             session = s;
-            pull();
+            enqueue(pull);
           }
         });
         return client;
@@ -306,7 +308,7 @@ export function createSync({ getDoc, replaceDoc }) {
       lastError = "暂时无法加载同步服务，联网后将重试";
       return setStatus(navigator.onLine ? "error" : "offline");
     }
-    if (session) await pull();
+    if (session) await enqueue(pull);
     else setStatus("anon");
   }
 
@@ -335,6 +337,6 @@ export function createSync({ getDoc, replaceDoc }) {
     signUp,
     signOut,
     syncNow,
-    resolve,
+    resolve: (choice) => enqueue(() => resolve(choice)),
   };
 }

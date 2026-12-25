@@ -1,12 +1,18 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
   isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES, weekOf, weeklyProgress,
-} from "../../core/rules.js?v=18";
-import { createTask } from "../../core/tasks.js?v=18";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=18";
-import { bindTaskSorting } from "./sort.js?v=18";
-import { mountWeeklyPlan } from "./weekly-plan.js?v=18";
-import { weekStart } from "../../core/week-plan.js?v=18";
+} from "../../core/rules.js?v=21";
+import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=21";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=21";
+import { bindTaskSorting } from "./sort.js?v=21";
+import { listingView, pageCount } from "./listing-task.js?v=21";
+import { mountDailyMustDo } from "./daily-must-do.js?v=21";
+import { mountWeeklyPlan } from "./weekly-plan.js?v=21";
+import { applicableStages, weekStart } from "../../core/week-plan.js?v=21";
+import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=21";
+import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=21";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=21";
+import { subtaskView } from "./subtasks.js?v=21";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -18,18 +24,23 @@ function labels(modules) {
 }
 
 function taskFields(modules, extra = false) {
-  return `<label>任务<input name="title" maxlength="40" placeholder="写下一个具体动作" required></label>
-    <div class="today-fields">
+  return `<div class="today-fields">
       <label>模块<select name="module">${labels(modules)}</select></label>
       <label>预计分钟<input name="estMinutes" type="number" min="1" max="720" value="30" required></label>
     </div>
-    ${extra ? "" : `<details>
-      <summary>最小版本与截止日期</summary>
-      <div class="today-fields">
-        <label>最小版本<input name="minVersion" maxlength="80" placeholder="来不及时可以完成的那一步"></label>
-        <label>截止日期<input name="dueDate" type="date"></label>
+    ${extra ? "" : `<div id="task-template-picker">
+      <label><span id="task-template-label">工作任务模板</span><select name="taskTemplate" aria-labelledby="task-template-label"></select></label>
+      <div class="today-actions" id="work-template-links">
+        <a class="today-sync" href="#workshop/work">自定义 · 任务工坊</a>
+        <a class="today-sync" href="#plan-import">导入工作规划</a>
       </div>
-    </details>`}`;
+    </div>`}
+    <label>任务<input name="title" maxlength="40" placeholder="写下一个具体动作" required></label>
+    ${extra ? "" : `<details>
+      <summary>截止日期</summary>
+      <label>截止日期<input name="dueDate" type="date"></label>
+    </details>`}
+    <fieldset class="listing-fields" data-subtask-editor></fieldset>`;
 }
 
 function template() {
@@ -110,11 +121,18 @@ function template() {
         <summary>＋ 新任务</summary>
         <form id="add-form" class="today-form">
           ${taskFields(Object.keys(TASK_MODULES))}
+          <fieldset class="listing-fields" id="listing-fields" hidden disabled>
+            <label>目标数量<input name="listingQuantity" type="number" min="1" step="1" required></label>
+            <label>每项的准备清单<textarea name="listingSteps" rows="2" maxlength="600" required></textarea></label>
+          </fieldset>
+          <label id="listing-stage-pick" hidden>关联本周阶段<select name="listingStage" disabled></select></label>
           <p class="today-reward-preview" data-reward-preview></p>
           <button type="submit" class="today-button today-primary" id="add-submit">加入今日</button>
         </form>
       </details>
     </section>
+
+    <section id="daily-must-do" class="today-card" aria-labelledby="daily-must-do-title"></section>
 
     <section class="today-card" aria-labelledby="memo-title">
       <div class="today-section-head"><h2 id="memo-title">备忘录任务</h2>
@@ -158,29 +176,6 @@ function template() {
   </section>`;
 }
 
-function getLog(doc, date) {
-  const log = doc.dailyLogs[date] ??= { date, mit: [], quotaMet: false, unlocked: false };
-  log.mit ??= [];
-  return log;
-}
-
-function reviewed(log) {
-  return Boolean(log?.review && Object.values(log.review).some((value) => value));
-}
-
-function updateResult(doc, date) {
-  const log = doc.dailyLogs[date];
-  if (!reviewed(log)) return;
-  log.quotaMet = dailyResult(doc, date).met;
-  log.unlocked = log.quotaMet;
-}
-
-function assignTask(task, log, date) {
-  log.mit.push(task.id);
-  task.status = "today";
-  task.scheduledOn = date;
-}
-
 function deferTask(task, log) {
   log.mit = log.mit.filter((id) => id !== task.id);
   if (log.mitLocked && !(log.deferred || []).some((entry) => entry.id === task.id)) {
@@ -196,28 +191,27 @@ function rewardLabel(task, date, ledger) {
   return points ? `${done ? "已得" : "完成"} +${points} 分` : "";
 }
 
-function taskRow(task, date, position, ledger, { editable = false, sortable = false } = {}) {
+function taskRow(task, date, position, ledger, { editable = false, sortable = false, listingPage = 0 } = {}) {
   const done = completedToday(task, date);
   const reward = rewardLabel(task, date, ledger);
   const deadline = task.dueDate ? ` · 截止 ${esc(task.dueDate)}` : "";
-  return `<li data-id="${esc(task.id)}" class="${done ? "done" : ""}">
+  return `<li data-id="${esc(task.id)}" class="listing-task${done ? " done" : ""}">
     ${sortable ? `<button type="button" class="today-sort" data-sort-task="${esc(task.id)}"
       aria-label="调整 ${esc(task.title)} 的顺序" aria-describedby="mit-sort-hint" title="拖动排序">
       <span aria-hidden="true">⋮⋮</span>
     </button>` : ""}
-    <label><input type="checkbox" ${done ? "checked" : ""}>
+    <label><input type="checkbox" data-parent-completion ${done ? "checked" : ""} disabled title="所有小任务完成后自动勾选">
       <span class="today-task-text">${esc(task.title)}
         <small>${task.extra ? "加做 · " : `第 ${position} 件 · `}${esc(TASK_MODULES[task.module]?.label || "工作")}
-          · ${Number(task.estMinutes) || 30} 分钟${deadline}${task.doneAs === "minimum" && done ? " · 最小版本" : ""}</small>
-        ${task.minVersion && !done ? `<small>最小版本：${esc(task.minVersion)}</small>` : ""}
+          · ${task.estMinutes == null ? "未设预计时长" : `${Number(task.estMinutes) || 30} 分钟`}${deadline}${task.doneAs === "minimum" && done ? " · 最小版本" : ""}</small>
       </span>
     </label>
     ${reward ? `<strong class="today-task-reward">${reward}</strong>` : ""}
     ${!task.extra && (!done || editable) ? `<div class="today-task-actions">
-      ${!done && task.minVersion ? `<button type="button" class="today-button" data-action="minimum" title="${esc(task.minVersion)}">完成最小版</button>` : ""}
       ${!done ? '<button type="button" class="today-button" data-action="defer">顺延</button>' : ""}
       ${editable ? `<button type="button" class="today-button today-delete" data-action="delete" aria-label="删除 ${esc(task.title)}">删除</button>` : ""}
     </div>` : ""}
+    ${task.listing ? listingView(task.listing, listingPage) : subtaskView(task)}
   </li>`;
 }
 
@@ -242,8 +236,12 @@ export default {
     const picking = el("pick-form");
     const capture = el("add-form");
     const extras = el("extra-form");
+    const captureEditor = mountSubtaskEditor(capture.querySelector("[data-subtask-editor]"));
+    const extraEditor = mountSubtaskEditor(extras.querySelector("[data-subtask-editor]"));
     const mitList = el("mit-list");
     const undo = el("task-undo");
+    const renderDailyMustDo = mountDailyMustDo(el("daily-must-do"), ctx);
+    const pages = new Map();
     const weeklyEntry = el("weekly-entry");
     const weeklyDialog = el("weekly-dialog");
     const weeklyBody = el("weekly-body");
@@ -429,7 +427,7 @@ export default {
       const editable = !log?.mitLocked;
       const sortable = editable && tasks.length > 1;
       const slots = Array.from({ length: limit }, (_, i) => tasks[i]
-        ? taskRow(tasks[i], date, i + 1, ledger, { editable, sortable })
+        ? taskRow(tasks[i], date, i + 1, ledger, { editable, sortable, listingPage: pages.get(tasks[i].id) })
         : `<li class="empty">第 ${i + 1} 个名额尚未安排</li>`);
       sorting.cancel();
       mitList.innerHTML = slots.join("");
@@ -492,6 +490,8 @@ export default {
         (log?.unlocked ? "可以进入游戏恢复时段。" : "当前达标，提交复盘后解锁。"))}</span>
         ${result.relaxed ? `<small>突发累计 ${result.minutes} 分钟，已放宽承诺任务门槛。</small>` : ""}`;
       renderHistory();
+      renderDailyMustDo();
+      renderTaskType();
     }
 
     for (const form of [baseline, review]) {
@@ -523,36 +523,116 @@ export default {
       form.querySelector("[data-reward-preview]").textContent = reward;
     }
 
+    function selectedTemplate() {
+      const fields = capture.elements;
+      return ctx.doc.taskTemplates.find(({ id, module }) => module === fields.module.value && id === fields.taskTemplate.value);
+    }
+
+    function matchingStages(date, module) {
+      return applicableStages(ctx.doc, weekOf(date).key).filter((stage) => stage.module === module);
+    }
+
+    function renderTaskType() {
+      const module = capture.elements.module.value;
+      const isWork = module === "work";
+      const picker = capture.elements.taskTemplate;
+      const previous = picker.value;
+      const templates = ctx.doc.taskTemplates.filter((entry) => entry.module === module);
+      const options = templates.map(({ id, title }) => `<option value="${esc(id)}">${esc(title)}</option>`).join("");
+      const placeholder = isWork ? (templates.length ? "选择已导入或自定义的模板" : "还没有工作模板") : "手动填写";
+      const markup = `<option value="">${placeholder}</option>` + options;
+      if (picker.dataset.options !== markup) {
+        picker.innerHTML = markup;
+        picker.dataset.options = markup;
+        if (templates.some(({ id }) => id === previous)) picker.value = previous;
+      }
+      el("task-template-picker").hidden = picker.disabled = !isWork && !templates.length;
+      el("task-template-label").textContent = isWork ? "工作任务模板" : "任务模板";
+      el("work-template-links").hidden = !isWork;
+      picker.required = isWork;
+      const template = selectedTemplate();
+      const listing = template?.mode === "per-item";
+      const fields = el("listing-fields");
+      fields.hidden = fields.disabled = !listing;
+      captureEditor.setVisible(!listing && (!isWork || Boolean(template)));
+      el("add-submit").disabled = isWork && !template;
+      capture.querySelector("[data-reward-preview]").hidden = isWork && !template;
+      const stages = template ? matchingStages(ctx.todayKey(), module) : [];
+      const stagePicker = capture.elements.listingStage;
+      const selectedStage = stagePicker.value;
+      el("listing-stage-pick").hidden = stagePicker.disabled = !stages.length;
+      stagePicker.innerHTML = '<option value="">不关联阶段</option>' +
+        stages.map(({ id, title }) => `<option value="${esc(id)}">${esc(title)}</option>`).join("");
+      if (stages.some(({ id }) => id === selectedStage)) stagePicker.value = selectedStage;
+    }
+
+    capture.elements.taskTemplate.addEventListener("change", () => {
+      const template = selectedTemplate();
+      const fields = capture.elements;
+      fields.title.value = template?.title ?? "";
+      fields.estMinutes.value = template?.estMinutes ?? TASK_MODULES[fields.module.value].minutes;
+      fields.listingQuantity.value = template?.quantity ?? "";
+      fields.listingSteps.value = template?.steps?.join("\n") ?? "";
+      captureEditor.set(templateSubtasks(template));
+      renderTaskType();
+      fields.listingStage.value = matchingStages(ctx.todayKey(), fields.module.value).some(({ id }) => id === template?.stageId)
+        ? template.stageId : "";
+      renderRewardPreview(capture);
+    });
+
     for (const form of [capture, extras]) {
       const isExtra = form === extras;
+      const editor = isExtra ? extraEditor : captureEditor;
       form.elements.estMinutes.addEventListener("input", () => renderRewardPreview(form));
       form.elements.module.addEventListener("change", () => {
         const module = form.elements.module.value;
         form.elements.estMinutes.value = isExtra && module === "fitness" ? 30 : TASK_MODULES[module].minutes;
         if (!isExtra) {
+          const picker = form.elements.taskTemplate;
+          if (picker.value) {
+            form.elements.title.value = "";
+            editor.set();
+          }
+          picker.value = "";
           form.elements.dueDate.disabled = TASK_MODULES[module].layer !== "commit";
           if (form.elements.dueDate.disabled) form.elements.dueDate.value = "";
         }
         renderRewardPreview(form);
+        if (!isExtra) renderTaskType();
       });
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         const date = ctx.todayKey();
         const data = Object.fromEntries(new FormData(form));
-        if (!data.title.trim() || (isExtra && !canAddExtra(ctx.doc, date))) return;
-        const task = createTask({ ...data, extra: isExtra });
+        const template = isExtra ? null : selectedTemplate();
+        if ((!isExtra && data.module === "work" && !template) || !data.title.trim() ||
+            (isExtra && !canAddExtra(ctx.doc, date))) return;
+        const listing = template?.mode === "per-item";
+        const quantity = Number(data.listingQuantity);
+        const steps = listing ? checklistLines(data.listingSteps) : [];
+        if (listing && (!Number.isSafeInteger(quantity) || quantity < 1 || !steps.length)) {
+          announce("请填有效的目标数量和至少一项准备操作。");
+          return;
+        }
+        const { subtasks, error } = listing ? {} : parseSubtasks(editor.values());
+        if (error) { announce(error); return; }
+        const task = createTask({ ...data, subtasks, extra: isExtra });
+        if (template) {
+          task.templateId = template.id;
+          const stageId = matchingStages(date, data.module).some((stage) => stage.id === data.listingStage) ? data.listingStage : null;
+          applyTaskTemplate(task, listing ? { ...template, quantity, steps } : template, stageId);
+        }
         ctx.commit((doc) => {
-          doc.tasks.push(task);
-          const log = doc.dailyLogs[date];
           if (isExtra) {
+            doc.tasks.push(task);
             task.status = "today";
             task.scheduledOn = date;
-          } else if (!log?.mitLocked && plannedTasks(doc, date).length < capacity(log)) {
-            assignTask(task, getLog(doc, date), date);
-            updateResult(doc, date);
+          } else {
+            addTaskToToday(doc, task, date);
           }
         });
         form.reset();
+        editor.set();
         form.elements.module.dispatchEvent(new Event("change"));
         if (isExtra) showPanel(extras, el("extra-open"), false);
         announce(isExtra ? "加做任务已保存。" : task.status === "today" ? "已加入今日。" : "已保存到待安排任务。");
@@ -576,48 +656,123 @@ export default {
       announce("今日安排已锁定。");
     });
 
-    function updateTask(id, action, checked) {
-      const date = ctx.todayKey();
-      const task = ctx.doc.tasks.find((item) => item.id === id);
-      if (!task || shownDate !== date) { render(); return; }
-      const before = weeklyLedger(ctx.doc, date).taskTotal;
-      ctx.commit((doc) => {
-        if (action === "defer") {
-          deferTask(task, getLog(doc, date));
-        } else {
-          const done = action === "minimum" || checked;
-          task.status = done ? "done" : isMemo(task) ? "inbox" : "today";
-          task.doneOn = done ? date : null;
-          if (done) task.doneAt = new Date().toISOString();
-          else delete task.doneAt;
-          if (action === "minimum") task.doneAs = "minimum";
-          else delete task.doneAs;
-        }
-        updateResult(doc, date);
-      });
-      if (action === "defer") {
-        announce("已顺延，可从待安排任务重新选择。");
-      } else {
-        const difference = weeklyLedger(ctx.doc, date).taskTotal - before;
-        if (difference > 0) announce(`任务完成 · +${difference} 分`);
-        else if (difference < 0) announce(`已撤销完成 · −${-difference} 分`);
-      }
+    function announceCompletion(task, date, before) {
+      const difference = weeklyLedger(ctx.doc, date).taskTotal - before;
+      const points = difference ? ` · ${difference > 0 ? "+" : "−"}${Math.abs(difference)} 分` : "";
+      announce(`${completedToday(task, date) ? "任务已完成" : "已撤销完成"}${points}`);
     }
 
-    for (const id of ["mit-list", "extra-list", "memo-list"]) {
-      el(id).addEventListener("change", (event) => {
-        if (!event.target.matches('input[type="checkbox"]')) return;
-        const task = event.target.closest("[data-id]")?.dataset.id;
-        updateTask(task, "toggle", event.target.checked);
-        [...el(id).querySelectorAll("[data-id]")].find((row) => row.dataset.id === task)?.querySelector("input")?.focus();
+    function toggleMemo(element) {
+      const date = ctx.todayKey();
+      const id = element.closest("[data-id]")?.dataset.id;
+      const task = ctx.doc.tasks.find((item) => item.id === id && showMemoToday(item, date));
+      if (!task || shownDate !== date) { render(); return; }
+      const checked = element.checked;
+      const before = weeklyLedger(ctx.doc, date).taskTotal;
+      ctx.commit((doc) => {
+        task.status = checked ? "done" : "inbox";
+        task.doneOn = checked ? date : null;
+        if (checked) task.doneAt = new Date().toISOString();
+        else delete task.doneAt;
+        updateResult(doc, date);
+      });
+      announceCompletion(task, date, before);
+      [...el("memo-list").querySelectorAll("[data-id]")]
+        .find((row) => row.dataset.id === id)?.querySelector("input")?.focus();
+    }
+
+    function updateSubtask(element, delta) {
+      const date = ctx.todayKey();
+      const row = element.closest("[data-id]");
+      const list = row?.parentElement;
+      const tasks = list === mitList ? plannedTasks(ctx.doc, date)
+        : ctx.doc.tasks.filter((item) => item.extra && (item.scheduledOn === date || item.doneOn === date));
+      const task = tasks.find((item) => item.id === row?.dataset.id && !item.listing);
+      if (!task || shownDate !== date) { render(); return; }
+      const index = Number(element.dataset.subtask);
+      const subtasks = updatedSubtasks(task, index, delta);
+      if (!subtasks) { render(); return; }
+      const done = completedToday(task, date);
+      const before = weeklyLedger(ctx.doc, date).taskTotal;
+      ctx.commit((doc) => {
+        task.subtasks = subtasks;
+        updateTaskCompletion(doc, task, date);
+      });
+      if (done !== completedToday(task, date)) announceCompletion(task, date, before);
+      const buttons = [...list.querySelectorAll("[data-id]")]
+        .find((node) => node.dataset.id === task.id)?.querySelectorAll(`[data-subtask="${index}"]:not(:disabled)`);
+      const target = buttons && ([...buttons].find((node) => node.dataset.subtaskDelta === element.dataset.subtaskDelta) || buttons[0]);
+      target?.focus({ preventScroll: true });
+    }
+
+    function listingAction(element, action) {
+      const date = ctx.todayKey();
+      if (shownDate !== date) { render(); return; }
+      const id = element.closest("[data-id]")?.dataset.id;
+      const task = plannedTasks(ctx.doc, date).find((row) => row.id === id && row.listing);
+      if (!task) return;
+      if (action === "page") {
+        const page = Number(element.dataset.listingPage);
+        if (page < 0 || page >= pageCount(task.listing)) return;
+        pages.set(id, page);
+        render();
+        return;
+      }
+      const index = Number(element.closest("[data-listing-item]")?.dataset.listingItem);
+      const step = Number(element.dataset.listingStep);
+      const before = weeklyLedger(ctx.doc, date).taskTotal;
+      const listing = structuredClone(task.listing);
+      if (!changeListing(listing, index, action, step, element.checked)) { render(); return; }
+      ctx.commit((doc) => {
+        task.listing = listing;
+        updateTaskCompletion(doc, task, date);
+      });
+      const change = weeklyLedger(ctx.doc, date).taskTotal - before;
+      const pointChange = change ? ` · ${change > 0 ? "+" : "−"}${Math.abs(change)} 分` : "";
+      const item = listing.itemName ?? "商品";
+      const operation = listing.action ?? "上架";
+      if (action === "publish") announce(completedToday(task, date)
+        ? `任务已完成${pointChange}` : `已确认第 ${index} 个${item}${operation}。`);
+      if (action === "undo") announce(`已撤销第 ${index} 个${item}的${operation}确认${pointChange}。`);
+      const focus = action === "check" ? `[data-listing-step="${step}"]` : "[data-listing-change]";
+      findTaskRow(id)?.querySelector(`[data-listing-item="${index}"] ${focus}`)?.focus({ preventScroll: true });
+    }
+
+    el("memo-list").addEventListener("change", (event) => {
+      if (event.target.matches('input[type="checkbox"]')) toggleMemo(event.target);
+    });
+    for (const list of [mitList, el("extra-list")]) {
+      list.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input.matches("[data-listing-step]")) listingAction(input, "check");
+        else if (input.matches("input[data-subtask]")) updateSubtask(input, input.checked ? 1 : -1);
+        else if (input.matches("[data-parent-completion]")) render();
+      });
+      list.addEventListener("click", (event) => {
+        const counter = event.target.closest("button[data-subtask]");
+        if (counter && !counter.disabled) updateSubtask(counter, Number(counter.dataset.subtaskDelta));
       });
     }
     mitList.addEventListener("click", (event) => {
+      const listingButton = event.target.closest("[data-listing-change], [data-listing-page]");
+      if (listingButton) {
+        if (!listingButton.disabled) listingAction(listingButton, listingButton.dataset.listingChange || "page");
+        return;
+      }
       const button = event.target.closest("[data-action]");
       if (!button) return;
       const id = button.closest("[data-id]").dataset.id;
       if (button.dataset.action === "delete") deleteTask(id);
-      else updateTask(id, button.dataset.action);
+      if (button.dataset.action === "defer") {
+        const date = ctx.todayKey();
+        const task = plannedTasks(ctx.doc, date).find((row) => row.id === id && !completedToday(row, date));
+        if (shownDate !== date || !task) { render(); return; }
+        ctx.commit((doc) => {
+          deferTask(task, getLog(doc, date));
+          updateResult(doc, date);
+        });
+        announce("已顺延，可从待安排任务重新选择。");
+      }
     });
 
     const interruptButton = el("interrupt-open");

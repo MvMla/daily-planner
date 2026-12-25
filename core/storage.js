@@ -7,6 +7,7 @@ const EMPTY = {
   tasks: [],
   dailyLogs: {},
   stages: [],
+  taskTemplates: [],
   weekPlans: {},
 };
 
@@ -36,6 +37,7 @@ function normalize(doc) {
   const migrated = { ...doc, schemaVersion: 2 };
   if (!Array.isArray(migrated.tasks)) migrated.tasks = [];
   if (!Array.isArray(migrated.stages)) migrated.stages = [];
+  if (!Array.isArray(migrated.taskTemplates)) migrated.taskTemplates = [];
   for (const name of ["dailyLogs", "weekPlans"]) {
     const value = migrated[name];
     if (!value || typeof value !== "object" || Array.isArray(value)) migrated[name] = {};

@@ -1,5 +1,5 @@
-import { createMemo } from "../../core/tasks.js?v=18";
-import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=18";
+import { createMemo } from "../../core/tasks.js?v=21";
+import { completedToday, isCandidate, isMemo, showMemoToday, TASK_MODULES } from "../../core/rules.js?v=21";
 
 let dispose;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

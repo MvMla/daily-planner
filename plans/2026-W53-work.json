@@ -2,6 +2,20 @@
   "type": "planner-plan",
   "version": 2,
   "week": "2026-W53",
+  "taskTemplates": [
+    {
+      "id": "work-product-listing",
+      "module": "work",
+      "title": "商品上架",
+      "estMinutes": 90,
+      "mode": "per-item",
+      "quantity": 2,
+      "itemName": "商品",
+      "action": "上架",
+      "steps": ["整理标题、五点和主图", "创建本品广告"],
+      "stageId": "st-work-2026w53"
+    }
+  ],
   "stages": [
     {
       "id": "st-work-2026w53",

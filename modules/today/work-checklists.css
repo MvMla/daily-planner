@@ -1,0 +1,123 @@
+.today-form textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--text);
+  background: var(--card);
+  font: inherit;
+  resize: vertical;
+}
+
+.listing-task {
+  flex-wrap: wrap;
+}
+
+.listing-detail {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.listing-item {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.listing-item header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 3px;
+}
+
+.listing-item small {
+  color: var(--muted);
+}
+
+.listing-item label {
+  padding: 4px 2px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.listing-item button {
+  margin-top: 3px;
+}
+
+.listing-pager {
+  margin-top: 7px;
+}
+.listing-fields:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.today-form label[hidden] {
+  display: none;
+}
+
+#work-template-links {
+  margin-top: 6px;
+}
+
+#work-template-links[hidden] {
+  display: none;
+}
+
+.subtask-editor-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.subtask-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 19%) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.subtask-editor-row .today-button {
+  white-space: nowrap;
+}
+
+.subtask-progress .subtask-progress-row,
+.subtask-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.subtask-progress .subtask-progress-row {
+  flex-wrap: wrap;
+  min-height: 36px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.subtask-progress-title {
+  flex: 1 0 95px;
+  overflow-wrap: anywhere;
+}
+
+.subtask-progress .subtask-progress-row:last-child {
+  border-bottom: 0;
+}
+
+.task-list li.done .subtask-controls span {
+  text-decoration: none;
+}
+
+.subtask-controls .subtask-done,
+.task-list li.done .subtask-controls .subtask-done {
+  color: #236442;
+}

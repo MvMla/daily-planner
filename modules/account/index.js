@@ -148,7 +148,7 @@ function bind() {
       render();
       try {
         await ctx.sync.syncNow();
-        msg = "已同步。";
+        msg = ctx.sync.state().status === "idle" ? "已同步。" : "";
       } catch (err) {
         msg = "同步失败：" + ((err && err.message) || err);
       } finally {
@@ -170,7 +170,8 @@ function bind() {
   root.querySelectorAll("[data-resolve]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       await ctx.sync.resolve(btn.dataset.resolve);
-      msg = btn.dataset.resolve === "local" ? "已用本机版本覆盖云端。" : "已采用云端版本。";
+      msg = ctx.sync.state().status === "idle"
+        ? (btn.dataset.resolve === "local" ? "已用本机版本覆盖云端。" : "已采用云端版本。") : "";
       render();
     });
   });

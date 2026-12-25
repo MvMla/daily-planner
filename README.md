@@ -1,8 +1,8 @@
 # daily-planner
 
-个人日常安排 App（单用户 · 本地优先的网页版）。数据结构只存浏览器 localStorage，不需要账号与后端。
+个人日常安排 App（单用户 · 本地优先的网页版）。网页部署在 GitHub Pages，任务先保存在浏览器。登录后通过 Supabase 在设备之间同步。
 
-当前状态：W1 第一天骨架。已实现今日页的「加一条任务 / 勾选 / 刷新不丢」。
+从本日任务进入周常安排，或在规划导入中上传 JSON。任务工坊可以创建带次数的小任务，也可以将任务保存为模板。全部小任务达标后，总任务自动完成并按积分规则结算。
 
 ## 本地运行
 
@@ -30,4 +30,4 @@ modules/
 
 ## 数据
 
-localStorage 键名 `daily-planner:main`，文档内 `schemaVersion` 为 2。导出备份放 `backups/`，已在 `.gitignore` 中忽略。
+localStorage 键名 `daily-planner:main`，文档内 `schemaVersion` 为 2。Supabase 的 `planner_docs.doc` 保存同一份 JSON 文档，包含任务模板、小任务和已完成次数。导出备份放 `backups/`，已在 `.gitignore` 中忽略。

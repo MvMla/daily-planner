@@ -1,4 +1,4 @@
-import { applyWeekEdits, applicableStages, QUOTA_LABELS, shiftWeek, weekDraft, weekStart } from "../../core/week-plan.js?v=18";
+import { applyWeekEdits, applicableStages, QUOTA_LABELS, shiftWeek, weekDraft, weekStart } from "../../core/week-plan.js?v=21";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));

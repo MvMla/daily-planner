@@ -1,4 +1,4 @@
-import { weekOf } from "./rules.js?v=18";
+import { weekOf } from "./rules.js?v=21";
 
 const DAY = 86400000;
 export const QUOTA_LABELS = { work: "工作", study: "学习", fitness: "健身", social: "人际" };

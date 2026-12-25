@@ -1,5 +1,5 @@
-import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=18";
-import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=18";
+import { parsePlan, previewPlan } from "../../core/plan-parser.js?v=21";
+import { QUOTA_LABELS, weekStart } from "../../core/week-plan.js?v=21";
 
 const UNDO_KEY = "daily-planner:plan-import-undo";
 const UNDO_WINDOW = 24 * 60 * 60 * 1000;
@@ -27,15 +27,16 @@ function readUndo() {
 
 function stateMatches(change, doc) {
   return (!change.after || same(doc.weekPlans?.[change.week] ?? null, change.after)) &&
-    change.stages.every(({after}) => same(doc.stages.find((stage) => stage.id === after.id) ?? null, after));
+    change.stages.every(({after}) => same(doc.stages.find((stage) => stage.id === after.id) ?? null, after)) &&
+    (change.templates || []).every(({after}) => same(doc.taskTemplates.find((entry) => entry.id === after.id) ?? null, after));
 }
 
-function writeStages(stages, changes, undo) {
+function writeEntries(entries, changes, undo) {
   const replacements = new Map(changes.map(({ before, after }) => [after.id, undo ? before : after]));
-  const current = stages.flatMap((stage) => {
-    if (!replacements.has(stage.id)) return [stage];
-    const next = replacements.get(stage.id);
-    replacements.delete(stage.id);
+  const current = entries.flatMap((entry) => {
+    if (!replacements.has(entry.id)) return [entry];
+    const next = replacements.get(entry.id);
+    replacements.delete(entry.id);
     return next ? [next] : [];
   });
   return [...current, ...[...replacements.values()].filter(Boolean)];
@@ -56,6 +57,7 @@ export default {
     root.innerHTML = `<section>
       <header class="week-head"><h1 class="planner-page-title">规划导入</h1><a id="import-week-link" href="#today/weekly">返回周常安排</a></header>
       <form id="import-form" class="planner-panel week-form">
+        <label>规划文件<input type="file" id="import-file" accept=".json,application/json"></label>
         <label>规划块<textarea id="import-source" rows="10" maxlength="120000" required placeholder="粘贴 planner-plan JSON，支持版本 1 和 2"></textarea></label>
         <div class="week-actions">
           <button type="button" data-plan-file="work">载入 2026-W53 工作计划</button>
@@ -109,12 +111,16 @@ export default {
       const added = result.stages.filter(({before}) => !before).length;
       const overwritten = result.stages.length - added;
       display.innerHTML = `<h2>导入预览 · ${result.week}</h2>
-        <p class="planner-note">${result.after ? (result.before ? "更新现有周计划" : "新增周计划") : "仅导入阶段"} · 阶段新增 ${added} 条，覆盖 ${overwritten} 条</p>
+        ${result.after || result.stages.length ? `<p class="planner-note">${result.after ? (result.before ? "更新现有周计划 · " : "新增周计划 · ") : ""}阶段新增 ${added} 条，覆盖 ${overwritten} 条</p>` : ""}
         ${protectedInfo}
         ${result.fields.length ? `<dl class="import-fields">${result.fields.map(key =>
           `<dt>${NAMES[key]}</dt><dd>${result.before ? `<small>原值 · ${h(describe(result.before[key]))}</small>` : ""}${h(describe(result.after[key]))}</dd>`).join("")}</dl>` : ""}
         ${result.stages.length ? `<ul class="import-stages">${result.stages.map(({before,after}) =>
-          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${h(after.fromWeek)} 至 ${h(after.toWeek)}</small></li>`).join("")}</ul>` : ""}`;
+          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${h(after.fromWeek)} 至 ${h(after.toWeek)}</small></li>`).join("")}</ul>` : ""}
+        ${result.templates.length ? `<h3>任务模板</h3><ul class="import-stages">${result.templates.map(({before, after}) =>
+          `<li>${before ? "覆盖" : "新增"} · ${h(after.title)} <small>${after.mode === "per-item"
+            ? `${after.quantity} 个${h(after.itemName)} · 每项 ${after.steps.length} 步`
+            : after.subtasks.map(({title, count}) => `${h(title)} × ${count}`).join("、")}</small></li>`).join("")}</ul>` : ""}`;
     }
 
     function invalidate() {
@@ -127,6 +133,24 @@ export default {
     }
 
     input.addEventListener("input", () => { exampleRequest++; invalidate(); });
+    el("import-file").addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      event.target.value = "";
+      const request = ++exampleRequest;
+      invalidate();
+      input.value = "";
+      if (file.size > input.maxLength * 4) { message("规划文件过大。"); return; }
+      try {
+        const value = await file.text();
+        if (request !== exampleRequest || !page.isConnected) return;
+        if (value.length > input.maxLength) { message("规划文件过大。"); return; }
+        input.value = value;
+        message("规划文件已载入，请校验预览。");
+      } catch {
+        if (request === exampleRequest && page.isConnected) message("读取失败，可以直接粘贴规划块。");
+      }
+    });
     el("import-form").addEventListener("submit", (event) => {
       event.preventDefault();
       invalidate();
@@ -148,7 +172,7 @@ export default {
         invalidate();
         message("正在读取示例…");
         try {
-          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=18`, import.meta.url));
+          const reply = await fetch(new URL(`../../plans/2026-W53-${button.dataset.planFile}.json?v=21`, import.meta.url));
           if (!reply.ok) throw new Error("示例读取失败");
           const value = await reply.text();
           if (request !== exampleRequest || !page.isConnected) return;
@@ -167,7 +191,8 @@ export default {
         localStorage.setItem(UNDO_KEY, JSON.stringify({ change: next, deadline: Date.now() + UNDO_WINDOW }));
         ctx.commit((doc) => {
           if (next.after) doc.weekPlans[next.week] = next.after;
-          doc.stages = writeStages(doc.stages, next.stages, false);
+          doc.stages = writeEntries(doc.stages, next.stages, false);
+          doc.taskTemplates = writeEntries(doc.taskTemplates, next.templates, false);
         });
       } catch {
         message("保存失败，请检查浏览器储存空间。");
@@ -182,7 +207,7 @@ export default {
       if (!entry) { showUndo(); message("撤销期限已过。"); return; }
       const { change } = entry;
       if (!stateMatches(change, ctx.doc)) {
-        message("该周计划或阶段在导入后已有修改，无法安全撤销。");
+        message("这次导入的周计划、阶段或任务模板已有修改，无法安全撤销。");
         return;
       }
       ctx.commit((doc) => {
@@ -190,7 +215,8 @@ export default {
           if (change.before) doc.weekPlans[change.week] = change.before;
           else delete doc.weekPlans[change.week];
         }
-        doc.stages = writeStages(doc.stages, change.stages, true);
+        doc.stages = writeEntries(doc.stages, change.stages, true);
+        if (change.templates?.length) doc.taskTemplates = writeEntries(doc.taskTemplates, change.templates, true);
       });
       localStorage.removeItem(UNDO_KEY);
       if (parsed) renderPreview();
