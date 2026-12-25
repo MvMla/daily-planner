@@ -1,22 +1,30 @@
 // core/main.js —— 启动、模块表、hash 路由、唯一数据源 ctx 与同步
 
-import { load, normalize, save, todayKey } from "./storage.js?v=28";
-import { createSync } from "./sync.js?v=28";
-import { DEFAULT_HOME } from "./config.js?v=28";
-import { enterView } from "./motion.js?v=28";
-import { createGameArchive } from "./game-history.js?v=28";
-import today from "../modules/today/index.js?v=28";
-import account from "../modules/account/index.js?v=28";
-import game from "../modules/game/index.js?v=28";
-import inbox from "../modules/inbox/index.js?v=28";
-import progress from "../modules/progress/index.js?v=28";
-import planImport from "../modules/plan-import/index.js?v=28";
-import points from "../modules/points/index.js?v=28";
-import tickets from "../modules/tickets/index.js?v=28";
-import workshop from "../modules/workshop/index.js?v=28";
+import { KEY, load, normalize, save, todayKey } from "./storage.js?v=30";
+import { createSync } from "./sync.js?v=30";
+import { DEFAULT_HOME } from "./config.js?v=30";
+import { enterView } from "./motion.js?v=30";
+import { createGameArchive } from "./game-history.js?v=30";
+import { redeemWorkCard } from "./shop.js?v=30";
+import today from "../modules/today/index.js?v=30";
+import account from "../modules/account/index.js?v=30";
+import game from "../modules/game/index.js?v=30";
+import inbox from "../modules/inbox/index.js?v=30";
+import progress from "../modules/progress/index.js?v=30";
+import planImport from "../modules/plan-import/index.js?v=30";
+import points from "../modules/points/index.js?v=30";
+import tickets from "../modules/tickets/index.js?v=30";
+import workshop from "../modules/workshop/index.js?v=30";
+import shop from "../modules/shop/index.js?v=30";
+import coupons from "../modules/shop/coupons.js?v=30";
 
 const doc = load();
 const listeners = new Set();
+
+function adoptDoc(next) {
+  Object.keys(doc).forEach((key) => delete doc[key]);
+  Object.assign(doc, next);
+}
 
 const notify = () =>
   listeners.forEach((fn) => {
@@ -37,6 +45,21 @@ const ctx = {
     notify();
     sync.localChanged();
   },
+  redeemWorkCard() {
+    const checkout = () => {
+      const updated = load();
+      const receipt = redeemWorkCard(updated, todayKey(), new Date().toISOString());
+      if (receipt) save(updated);
+      adoptDoc(updated);
+      notify();
+      if (receipt) {
+        try { sync.localChanged(); }
+        catch (error) { console.error("[shop] could not mark redemption for cloud sync", error); }
+      }
+      return receipt;
+    };
+    return navigator.locks ? navigator.locks.request(KEY + ":shop", checkout) : checkout();
+  },
   on(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -47,8 +70,7 @@ const sync = createSync({
   getDoc: () => doc,
   replaceDoc(next) {
     const incoming = normalize(next);
-    Object.keys(doc).forEach((k) => delete doc[k]);
-    Object.assign(doc, incoming);
+    adoptDoc(incoming);
     save(doc);
     notify();
   },
@@ -56,11 +78,12 @@ const sync = createSync({
 ctx.sync = sync;
 ctx.gameArchive = createGameArchive(ctx);
 
-const modules = { today, inbox, workshop, progress, points, tickets, game, account, "plan-import": planImport };
+const modules = { today, inbox, workshop, progress, shop, points, coupons, tickets, game, account, "plan-import": planImport };
+const detailRoutes = new Set(["plan-import", "game", "points", "coupons"]);
 const navLinks = new Map();
 const navEl = document.querySelector("#app-nav");
 for (const [id, module] of Object.entries(modules)) {
-  if (id === "plan-import" || id === "game") continue;
+  if (detailRoutes.has(id)) continue;
   const link = document.createElement("a");
   link.href = "#" + id;
   link.textContent = id === "account" ? "账号" : module.title;
@@ -135,7 +158,7 @@ function route() {
   }
   const id = Object.hasOwn(modules, raw) ? raw : getHome();
   for (const [routeId, link] of navLinks) {
-    if (routeId === id) link.setAttribute("aria-current", "page");
+    if (routeId === id || (routeId === "shop" && ["points", "coupons"].includes(id))) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   const view = document.querySelector("#view");
@@ -150,6 +173,14 @@ function route() {
 }
 
 window.addEventListener("hashchange", route);
+window.addEventListener("storage", (event) => {
+  if (event.key !== KEY || !event.newValue) return;
+  const { shopRedemptions } = JSON.parse(event.newValue);
+  if (JSON.stringify(shopRedemptions) === JSON.stringify(doc.shopRedemptions)) return;
+  if (shopRedemptions === undefined) delete doc.shopRedemptions;
+  else doc.shopRedemptions = shopRedemptions;
+  notify();
+});
 route();
 sync.init();
 

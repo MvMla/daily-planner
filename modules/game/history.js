@@ -1,6 +1,6 @@
-import { archiveSessions, gameWeekFor, settledWeekMinutes } from "../../core/game-history.js?v=28";
-import { weekOf } from "../../core/rules.js?v=28";
-import { moduleWeekPlan, weekDraft } from "../../core/week-plan.js?v=28";
+import { archiveSessions, gameWeekFor, settledWeekMinutes } from "../../core/game-history.js?v=30";
+import { weekOf } from "../../core/rules.js?v=30";
+import { moduleWeekPlan, weekDraft } from "../../core/week-plan.js?v=30";
 
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

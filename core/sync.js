@@ -1,6 +1,6 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=28";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=30";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
@@ -72,6 +72,7 @@ export function createSync({ getDoc, replaceDoc }) {
       Array.isArray(d.dailyMustDoTemplate) ||
       Object.keys(d.templateQuantities || {}).length > 0 ||
       Object.keys(d.gameHistory || {}).length > 0 ||
+      d.shopRedemptions?.length > 0 ||
       Object.keys(d.dailyLogs || {}).length > 0 ||
       Object.keys(d.weekPlans || {}).length > 0 ||
       Object.keys(d.weekReviews || {}).length > 0

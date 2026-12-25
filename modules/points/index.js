@@ -1,7 +1,7 @@
-import { weeklyLedger } from "../../core/ledger.js?v=28";
-import { weekOf } from "../../core/rules.js?v=28";
-import { subscribeTimer } from "../../core/timer-client.js?v=28";
-import { gameWeekFor } from "../../core/game-history.js?v=28";
+import { weeklyLedger } from "../../core/ledger.js?v=30";
+import { weekOf } from "../../core/rules.js?v=30";
+import { subscribeTimer } from "../../core/timer-client.js?v=30";
+import { gameWeekFor } from "../../core/game-history.js?v=30";
 
 let dispose;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
@@ -36,7 +36,10 @@ export default {
   title: "我的积分",
   mount(root, ctx) {
     root.innerHTML = `<section>
-      <h1 class="planner-page-title">我的积分</h1>
+      <div class="week-head">
+        <h1 class="planner-page-title">我的积分</h1>
+        <a href="#shop">返回兑换商店</a>
+      </div>
       <p id="points-week" class="planner-note"></p>
       <section class="planner-panel" aria-labelledby="task-points-heading">
         <h2 id="task-points-heading">任务积分</h2>

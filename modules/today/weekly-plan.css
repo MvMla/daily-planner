@@ -157,3 +157,60 @@
   margin-top: 0;
   font-size: 14px;
 }
+
+.week-trial-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.week-trial-scope select {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 6px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+}
+
+.week-trial-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.week-trial-totals > div {
+  padding: 6px 8px;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.week-trial-totals dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+
+.week-trial-table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-trial-table :is(th, td) {
+  padding: 5px 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.week-trial-table th {
+  font-weight: 600;
+}

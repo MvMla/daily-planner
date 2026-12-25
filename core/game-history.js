@@ -1,5 +1,5 @@
-import { TIMER_URL, subscribeTimer } from "./timer-client.js?v=28";
-import { weekOf } from "./rules.js?v=28";
+import { TIMER_URL, subscribeTimer } from "./timer-client.js?v=30";
+import { weekOf } from "./rules.js?v=30";
 
 const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 const utcWallTime = (value) => typeof value === "string" && WALL_TIME.test(value) ? Date.parse(value + "Z") : NaN;

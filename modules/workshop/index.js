@@ -1,9 +1,9 @@
-import { capacity, plannedTasks, TASK_MODULES } from "../../core/rules.js?v=28";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=28";
-import { addTaskToToday, createTask } from "../../core/tasks.js?v=28";
-import { parseTaskTemplate } from "../../core/task-templates.js?v=28";
-import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=28";
-import { enterView } from "../../core/motion.js?v=28";
+import { capacity, plannedTasks, TASK_MODULES } from "../../core/rules.js?v=30";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=30";
+import { addTaskToToday, createTask } from "../../core/tasks.js?v=30";
+import { parseTaskTemplate } from "../../core/task-templates.js?v=30";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=30";
+import { enterView } from "../../core/motion.js?v=30";
 
 export default {
   id: "workshop",

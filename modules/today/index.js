@@ -1,20 +1,20 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
   isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES, weekOf, weeklyProgress,
-} from "../../core/rules.js?v=28";
-import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=28";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=28";
-import { bindTaskSorting } from "./sort.js?v=28";
-import { listingView, pageCount } from "./listing-task.js?v=28";
-import { mountDailyMustDo } from "./daily-must-do.js?v=28";
-import { mountWeeklyPlan } from "./weekly-plan.js?v=28";
-import { applicableStages, hasRecordedListings, listingProgress, weekStart } from "../../core/week-plan.js?v=28";
-import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=28";
-import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=28";
-import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=28";
-import { subtaskView } from "./subtasks.js?v=28";
-import { dashboardStatus, mountDashboardStatus } from "./dashboard-status.js?v=28";
-import { animateOrder, closeDialog, confirmControl, enterView } from "../../core/motion.js?v=28";
+} from "../../core/rules.js?v=30";
+import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=30";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=30";
+import { bindTaskSorting } from "./sort.js?v=30";
+import { listingView, pageCount } from "./listing-task.js?v=30";
+import { mountDailyMustDo } from "./daily-must-do.js?v=30";
+import { mountWeeklyPlan } from "./weekly-plan.js?v=30";
+import { applicableStages, hasRecordedListings, listingProgress, weekStart } from "../../core/week-plan.js?v=30";
+import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=30";
+import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=30";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=30";
+import { subtaskView } from "./subtasks.js?v=30";
+import { dashboardStatus, mountDashboardStatus } from "./dashboard-status.js?v=30";
+import { animateOrder, closeDialog, confirmControl, enterView } from "../../core/motion.js?v=30";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };

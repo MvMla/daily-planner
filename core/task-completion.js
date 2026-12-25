@@ -42,10 +42,12 @@ export function changeListing(listing, index, action, step, checked, date) {
     if (item.published || !listingReady(listing, item)) return false;
     item.published = true;
     item.publishedOn = date;
+    item.publishedAt = new Date().toISOString();
   } else if (action === "undo") {
     if (!item.published) return false;
     item.published = false;
     delete item.publishedOn;
+    delete item.publishedAt;
   } else return false;
   listing.items[index] = item;
   return true;

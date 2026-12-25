@@ -1,4 +1,4 @@
-import { EXTRA_MODULES, isMemo, qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=28";
+import { EXTRA_MODULES, isMemo, qualifiesForQuota, weeklyCompletions, weekOf } from "./rules.js?v=30";
 
 const REWARDS = {
   work: { points: 1 },

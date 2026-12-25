@@ -1,5 +1,5 @@
-import { weekOf, weeklyProgress } from "../../core/rules.js?v=28";
-import { listingProgress } from "../../core/week-plan.js?v=28";
+import { weekOf, weeklyProgress } from "../../core/rules.js?v=30";
+import { listingProgress } from "../../core/week-plan.js?v=30";
 
 let unsubscribe;
 const escape = (value) => String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

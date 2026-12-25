@@ -1,4 +1,5 @@
-import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=28";
+import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=30";
+import { mountListingOffsetTrial } from "./listing-offset-trial.js?v=30";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
@@ -64,11 +65,13 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
       <h2>本周阶段</h2>
       <div id="week-stages"></div>
     </section>
+    <section class="planner-panel" id="week-offset-trial" aria-labelledby="week-offset-title"></section>
   </section>`;
   const el = (id) => root.querySelector("#" + id);
   const form = el("week-form"), quota = el("week-quota"), count = el("week-count");
   const game = el("week-game"), share = el("week-share"), focus = el("week-focus");
   const listingTarget = el("week-listing-target");
+  const renderOffset = mountListingOffsetTrial(el("week-offset-trial"), ctx, key);
   listingTarget.value = (Object.hasOwn(edit, "listingTarget") ? edit.listingTarget : initial.listingTarget) ?? "";
   const allocations = initial.gameAllocations || [];
   game.innerHTML = allocations.map(({game,content}, index) => `<option value="${index}" ${index === initialShare ? "selected" : ""}>${h(game)} · ${h(content)}</option>`).join("");
@@ -115,6 +118,7 @@ export function mountWeeklyPlan(root, ctx, key, { selectWeek, finish }) {
       <p class="planner-note">验收 · ${(stage.checkpoints || []).map(h).join("；")}</p></details>`).join("") ||
       '<p class="planner-note">本周暂无阶段。</p>';
     paintSummary();
+    renderOffset();
   }
   function quotaValue() {
     count.value = edit.quota?.field === quota.value ? edit.quota.value : initial.quotas?.[quota.value] ?? "";

@@ -1,0 +1,79 @@
+.shop-assets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shop-asset {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.shop-asset:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.shop-asset:active {
+  transform: scale(.98);
+}
+
+.shop-asset strong,
+.shop-coupon-total {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 21px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-asset small,
+.shop-asset > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shop-asset small:last-child {
+  margin-top: auto;
+  color: var(--accent);
+}
+
+.shop-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.shop-product h3 {
+  margin: 0 0 3px;
+  font-size: 15px;
+}
+
+.shop-product .planner-note,
+#shop-availability {
+  margin: 4px 0 0;
+}
+
+#shop-availability:empty,
+#shop-status:empty {
+  display: none;
+}
+
+#shop-history-panel summary {
+  margin-bottom: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-asset:active {
+    transform: none;
+  }
+}

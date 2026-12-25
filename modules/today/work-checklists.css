@@ -1,3 +1,14 @@
+.work-test-banner {
+  max-width: 528px;
+  margin: 8px auto 0;
+  padding: 4px 8px;
+  text-align: center;
+  color: #725415;
+  background: #fff2cf;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
 .today-form textarea {
   min-width: 0;
   width: 100%;

@@ -1,5 +1,5 @@
-import { weekOf } from "./rules.js?v=28";
-import { confirmedListingItems } from "./task-completion.js?v=28";
+import { weekOf } from "./rules.js?v=30";
+import { confirmedListingItems } from "./task-completion.js?v=30";
 
 const DAY = 86400000;
 export const QUOTA_LABELS = { work: "工作", study: "学习", fitness: "健身", social: "人际" };
@@ -7,11 +7,15 @@ export const WEEK_MODULES = { work: "工作", study: "学习", game: "游戏" };
 export const MAX_LISTING_TARGET = 9999;
 const isDay = (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
 
-function recordedListings(task) {
+export function isProductListing(task) {
   const listing = task.listing;
-  if (!listing || task.module !== "work" || (listing.itemName ?? "商品") !== "商品" ||
-      (listing.action ?? "上架") !== "上架") return [];
-  return confirmedListingItems(listing).filter(({ publishedOn }) => isDay(publishedOn));
+  return Boolean(listing && task.module === "work" && (listing.itemName ?? "商品") === "商品" &&
+    (listing.action ?? "上架") === "上架");
+}
+
+export function recordedListings(task) {
+  if (!isProductListing(task)) return [];
+  return confirmedListingItems(task.listing).filter(({ publishedOn }) => isDay(publishedOn));
 }
 
 export function hasRecordedListings(task) {

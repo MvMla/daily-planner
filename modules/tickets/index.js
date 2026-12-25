@@ -1,5 +1,5 @@
-import { gameWeekFor } from "../../core/game-history.js?v=28";
-import { subscribeTimer } from "../../core/timer-client.js?v=28";
+import { gameWeekFor } from "../../core/game-history.js?v=30";
+import { subscribeTimer } from "../../core/timer-client.js?v=30";
 
 let unsubscribe;
 const labels = { open: "未使用", used: "已使用", expired: "已过期" };
