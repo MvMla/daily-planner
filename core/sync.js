@@ -1,6 +1,6 @@
 // core/sync.js —— 登录、拉取、推送与冲突处理
 // 本地 localStorage 仍是离线缓存；登录后与云端 planner_docs 表同步（一行一份文档）。
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=26";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TABLE } from "./config.js?v=27";
 
 const META_KEY = "daily-planner:sync-meta";
 const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
@@ -70,6 +70,7 @@ export function createSync({ getDoc, replaceDoc }) {
       d.taskTemplates?.length > 0 ||
       d.timeTickets?.length > 0 ||
       Array.isArray(d.dailyMustDoTemplate) ||
+      Object.keys(d.templateQuantities || {}).length > 0 ||
       Object.keys(d.dailyLogs || {}).length > 0 ||
       Object.keys(d.weekPlans || {}).length > 0 ||
       Object.keys(d.weekReviews || {}).length > 0
@@ -189,6 +190,11 @@ export function createSync({ getDoc, replaceDoc }) {
     meta.dirty = true;
     writeMeta();
     if (!configured || !session) return;
+    if (status === "conflict" || (status === "offline" && !navigator.onLine)) {
+      emit();
+      return;
+    }
+    if (!navigator.onLine) return setStatus("offline");
     setStatus("pending");
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -236,10 +242,16 @@ export function createSync({ getDoc, replaceDoc }) {
   }
 
   async function resolve(choice) {
-    if (status !== "conflict") return;
+    if (status !== "conflict" || !["remote", "local"].includes(choice)) return;
+    const reviewedRemote = remoteConflict;
+    const reviewedLocal = localVersion;
     setStatus("syncing");
     try {
-      const base = remoteConflict || (await fetchRow());
+      const base = await fetchRow();
+      if (base?.rev !== reviewedRemote?.rev || localVersion !== reviewedLocal) {
+        remoteConflict = base;
+        return setStatus("conflict");
+      }
       if (choice === "remote") {
         adoptRemote(base);
         return setStatus("idle");
@@ -264,6 +276,7 @@ export function createSync({ getDoc, replaceDoc }) {
       email: session && session.user ? session.user.email || "" : "",
       lastError,
       lastSyncAt: meta.updatedAt || 0,
+      pendingChanges: meta.dirty,
     };
   }
 
@@ -337,6 +350,9 @@ export function createSync({ getDoc, replaceDoc }) {
     signUp,
     signOut,
     syncNow,
+    conflictVersions: () => status === "conflict"
+      ? { local: getDoc(), cloud: remoteConflict?.doc ?? null, cloudUpdatedAt: remoteConflict?.updated_at ?? null }
+      : null,
     resolve: (choice) => enqueue(() => resolve(choice)),
   };
 }

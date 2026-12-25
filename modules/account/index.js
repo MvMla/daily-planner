@@ -1,4 +1,5 @@
 // modules/account/index.js —— 账号与同步页：只负责本页渲染与事件
+import { conflictComparison } from "./conflict.js?v=27";
 
 let ctx, root, off = null, msg = "", busy = false;
 
@@ -9,7 +10,7 @@ function timeText(ts) {
   if (!ts) return "还没有同步过";
   const d = new Date(ts);
   const p = (n) => String(n).padStart(2, "0");
-  return `上次同步 ${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `上次成功同步 ${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function loginView() {
@@ -32,11 +33,16 @@ function loggedView(s) {
       <p class="acc-who">${esc(s.email)}</p>
       <p class="acc-state" data-status="${s.status}">${esc(s.label)}</p>
       <p class="acc-last">${esc(timeText(s.lastSyncAt))}</p>
+      ${s.pendingChanges ? '<p class="acc-hint">本机有待上传的改动。</p>' : ""}
       ${s.lastError ? `<p class="acc-err">最近一次出错：${esc(s.lastError)}</p>` : ""}
       ${
         conflict
           ? `<div class="acc-conflict">
-              <p>云端和本机都改过，你选留哪一边：</p>
+              <p>本机和云端版本有差异。请先核对任务和日期，再选择保留哪份版本。</p>
+              ${conflictComparison(ctx.sync.conflictVersions())}
+              <div class="acc-row">
+                <button type="button" id="acc-conflict-backup" class="acc-btn acc-btn-ghost">下载两份版本备份</button>
+              </div>
               <div class="acc-row">
                 <button class="acc-btn" data-resolve="local">用本机覆盖云端</button>
                 <button class="acc-btn acc-btn-ghost" data-resolve="remote">用云端覆盖本机</button>
@@ -157,6 +163,18 @@ function bind() {
       }
     });
   }
+
+  root.querySelector("#acc-conflict-backup")?.addEventListener("click", () => {
+    const versions = ctx.sync.conflictVersions();
+    if (!versions) return;
+    const data = { exportedAt: new Date().toISOString(), ...versions };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `daily-planner-sync-backup-${ctx.todayKey()}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 
   const outBtn = root.querySelector("#acc-out");
   if (outBtn) {

@@ -87,6 +87,39 @@
   background: transparent;
 }
 
+.acc-compare-group {
+  margin: 8px 0 12px;
+}
+
+.acc-compare-entry {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.acc-compare-entry h3 {
+  margin: 0 0 5px;
+  font-size: 13px;
+}
+
+.acc-compare-entry dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.acc-compare-entry dt {
+  font-weight: 600;
+}
+
+.acc-compare-entry dd {
+  margin: 0;
+}
+
 .acc-hint {
   margin: 12px 0 0;
   font-size: 12.5px;

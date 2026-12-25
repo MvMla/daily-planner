@@ -1,4 +1,4 @@
-import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=26";
+import { applyWeekEdits, applicableStages, listingProgress, MAX_LISTING_TARGET, moduleWeekPlan, QUOTA_LABELS, shiftWeek, WEEK_MODULES, weekDraft, weekStart } from "../../core/week-plan.js?v=27";
 
 const LIMIT = 10 * 60 * 1000;
 const h = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));

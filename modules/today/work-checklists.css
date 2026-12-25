@@ -79,6 +79,39 @@
   gap: 8px;
 }
 
+#must-do-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.must-do-row-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(105px, 24%) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.must-do-weekdays:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.must-do-weekdays label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.must-do-weekdays input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+#must-do-feedback:empty {
+  display: none;
+}
+
 .subtask-editor-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(64px, 19%) auto;

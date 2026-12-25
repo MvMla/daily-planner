@@ -1,20 +1,20 @@
 import {
   canAddExtra, capacity, completedToday, DAILY_BUFFER, dailyResult, EXTRA_MODULES,
   isCandidate, isMemo, plannedTasks, showMemoToday, taskLayer, TASK_MODULES, weekOf, weeklyProgress,
-} from "../../core/rules.js?v=26";
-import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=26";
-import { completionReward, weeklyLedger } from "../../core/ledger.js?v=26";
-import { bindTaskSorting } from "./sort.js?v=26";
-import { listingView, pageCount } from "./listing-task.js?v=26";
-import { mountDailyMustDo } from "./daily-must-do.js?v=26";
-import { mountWeeklyPlan } from "./weekly-plan.js?v=26";
-import { applicableStages, hasRecordedListings, listingProgress, weekStart } from "../../core/week-plan.js?v=26";
-import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=26";
-import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=26";
-import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=26";
-import { subtaskView } from "./subtasks.js?v=26";
-import { dashboardStatus, mountDashboardStatus } from "./dashboard-status.js?v=26";
-import { animateOrder, closeDialog, confirmControl, enterView } from "../../core/motion.js?v=26";
+} from "../../core/rules.js?v=27";
+import { addTaskToToday, assignTask, createTask, getLog, reviewed, updateResult, updateTaskCompletion } from "../../core/tasks.js?v=27";
+import { completionReward, weeklyLedger } from "../../core/ledger.js?v=27";
+import { bindTaskSorting } from "./sort.js?v=27";
+import { listingView, pageCount } from "./listing-task.js?v=27";
+import { mountDailyMustDo } from "./daily-must-do.js?v=27";
+import { mountWeeklyPlan } from "./weekly-plan.js?v=27";
+import { applicableStages, hasRecordedListings, listingProgress, weekStart } from "../../core/week-plan.js?v=27";
+import { applyTaskTemplate, checklistLines, parseSubtasks, templateSubtasks } from "../../core/task-templates.js?v=27";
+import { changeListing, updatedSubtasks } from "../../core/task-completion.js?v=27";
+import { mountSubtaskEditor } from "../shared/subtask-editor.js?v=27";
+import { subtaskView } from "./subtasks.js?v=27";
+import { dashboardStatus, mountDashboardStatus } from "./dashboard-status.js?v=27";
+import { animateOrder, closeDialog, confirmControl, enterView } from "../../core/motion.js?v=27";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const REVIEW_LABELS = { win: "今天做成了什么？", blocker: "卡在哪？", tomorrowFirst: "明天第一件事？" };
@@ -108,7 +108,8 @@ function template() {
         <form id="add-form" class="today-form">
           ${taskFields(Object.keys(TASK_MODULES))}
           <fieldset class="listing-fields" id="listing-fields" hidden disabled>
-            <label>目标数量<input name="listingQuantity" type="number" min="1" step="1" required></label>
+            <label>目标数量<input name="listingQuantity" type="number" min="1" step="1" required aria-describedby="listing-quantity-hint"></label>
+            <p id="listing-quantity-hint" class="today-hint" hidden>已带入上次保存的数量，可按今天安排修改。</p>
             <label>每项的准备清单<textarea name="listingSteps" rows="2" maxlength="600" required></textarea></label>
           </fieldset>
           <label id="listing-stage-pick" hidden>关联本周阶段<select name="listingStage" disabled></select></label>
@@ -571,9 +572,13 @@ export default {
     capture.elements.taskTemplate.addEventListener("change", () => {
       const template = selectedTemplate();
       const fields = capture.elements;
+      const lastQuantity = template?.mode === "per-item" ? ctx.doc.templateQuantities?.[template.id]
+        ?? ctx.doc.tasks.findLast((task) => task.templateId === template.id && task.listing)?.listing.quantity : undefined;
+      const recalled = Number.isSafeInteger(lastQuantity) && lastQuantity > 0;
       fields.title.value = template?.title ?? "";
       fields.estMinutes.value = template?.estMinutes ?? TASK_MODULES[fields.module.value].minutes;
-      fields.listingQuantity.value = template?.quantity ?? "";
+      fields.listingQuantity.value = recalled ? lastQuantity : template?.quantity ?? "";
+      el("listing-quantity-hint").hidden = !recalled;
       fields.listingSteps.value = template?.steps?.join("\n") ?? "";
       captureEditor.set(templateSubtasks(template));
       renderTaskType();
@@ -625,6 +630,7 @@ export default {
           applyTaskTemplate(task, listing ? { ...template, quantity, steps } : template, stageId);
         }
         ctx.commit((doc) => {
+          if (listing) (doc.templateQuantities ??= {})[template.id] = quantity;
           if (isExtra) {
             doc.tasks.push(task);
             task.status = "today";

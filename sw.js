@@ -1,4 +1,4 @@
-const VERSION = 26;
+const VERSION = 27;
 const PREFIX = "daily-planner-shell-";
 const CACHE = PREFIX + VERSION;
 const scope = self.registration.scope;
@@ -19,7 +19,7 @@ const files = [
   "plans/2026-W53-work.json", "plans/2026-W53-game.json", "plans/2026-W53-study.json",
   "modules/points/index.js", "modules/points/style.css",
   "modules/tickets/index.js", "modules/tickets/style.css",
-  "modules/account/index.js", "modules/account/style.css",
+  "modules/account/index.js", "modules/account/conflict.js", "modules/account/style.css",
   "modules/game/index.js", "modules/game/style.css", "modules/game/actions.js",
 ].map((file) => address(file + "?v=" + VERSION));
 const assets = new Set(files);

@@ -1,5 +1,5 @@
-import { weekOf } from "./rules.js?v=26";
-import { confirmedListingItems } from "./task-completion.js?v=26";
+import { weekOf } from "./rules.js?v=27";
+import { confirmedListingItems } from "./task-completion.js?v=27";
 
 const DAY = 86400000;
 export const QUOTA_LABELS = { work: "工作", study: "学习", fitness: "健身", social: "人际" };
